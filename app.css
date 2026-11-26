@@ -61,6 +61,7 @@ main { padding: var(--gut); max-width: 1480px; margin: 0 auto; }
 .card.pad { padding: 14px 16px; }
 .h1 { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
 .h2 { font-size: 16px; font-weight: 700; margin: 0; }
+.h2 .hsub { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--ink3); white-space: nowrap; } /* 1.2.2 總覽「昨天的出貨 11/26（四）」的日期 */
 .sub { color: var(--ink2); font-size: 13px; }
 .t2 { color: var(--ink2); } .t3 { color: var(--ink3); }
 .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 7px; border-radius: 999px;

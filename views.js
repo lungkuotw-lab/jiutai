@@ -229,7 +229,7 @@
         .concat((info.errs || []).map(e => `<span class="c-a">${esc(e)}</span>`)).filter(Boolean);
       el.innerHTML = `<div class="home"><div>${k}
         <section class="card sec"><div class="head"><h2 class="h2">提醒</h2></div><div class="notes">${notes || '<div class="empty">目前沒有要特別注意的。</div>'}</div></section>
-        <section class="card sec"><div class="head"><h2 class="h2">${esc(sl.label)}</h2><button type="button" class="lnk" data-nav="ship">出貨查詢</button></div><div class="list">${ships}</div></section>
+        <section class="card sec"><div class="head"><h2 class="h2">${esc(sl.label)}${sl.sub ? `<span class="hsub">${esc(sl.sub)}</span>` : ''}</h2><button type="button" class="lnk" data-nav="ship">出貨查詢</button></div><div class="list">${ships}</div></section>
         ${ins ? `<section class="card sec"><div class="head"><h2 class="h2">今天的入庫</h2><button type="button" class="lnk" data-nav="in">入庫查詢</button></div><div class="list">${ins}</div></section>` : ''}
         </div><aside>
         <section class="card sec"><div class="head"><h2 class="h2">資料</h2></div><div class="meta">${meta.map(m => `<div>${m}</div>`).join('')}</div>
