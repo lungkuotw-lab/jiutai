@@ -1,6 +1,7 @@
 'use strict';
 // 查詢網頁的「庫存分析」：預警、依規格（可接單）、依客戶／交期、缺口、變化，和倉庫工具的庫存分析分頁同一份程式算的。
 // 搜尋、篩選、勾選出貨組 LINE 訊息、複製 LINE 文字、匯出 Excel 都和網頁版一樣。
+// 1.2.0 手機（寬度 760 以下）改成卡片（下面「手機：卡片」那一段）；電腦的畫面不變。
 (() => {
   const { esc, call, xlsx, go, setParams, sheet, toast, copyLine, copyText, debounce, S } = GCQ;
   const LV = { 0: 'b-red', 1: 'b-amber', 2: 'b-blue', 3: 'b-gray', 4: 'b-purple', '-1': 'b-green', '-2': 'b-gray' };
@@ -150,6 +151,7 @@
   // ---------- 勾選出貨 → LINE 訊息 ----------
   function lineBar() {
     let bar = document.querySelector('.linebar');
+    document.body.classList.toggle('has-linebar', !!ui.line); // 1.2.0 手機：最下面的卡片不會被擋住
     if (!ui.line) { if (bar) bar.remove(); return; }
     if (!bar) {
       bar = document.createElement('div');
@@ -199,12 +201,482 @@
     });
   }
 
+  // ====================== 1.2.0 手機：卡片 ======================
+  // 和電腦版同一份引擎資料（分頁、搜尋、篩選、排序都一樣），只是換個樣子畫：
+  //   預警、依規格：一個規格一張卡，點一下開「規格明細」（可接多少、未交訂單照扣庫的順序）
+  //   依客戶／依交期：組的標題＋每一筆訂單一張卡（數量下面是重量、一行工程名、點一下展開全名和動作）
+  //   搜尋、篩選：上面一個搜尋框（規格、客戶、訂單、工程、業務都找得到），其他的收在「篩選」裡
+  const PSVG = {
+    chev: '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+    filt: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>',
+    dots: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  };
+  const LVTXT = { 0: 'c-r', 1: 'c-a', 2: 'c-b', 3: '', 4: 'c-p' };
+  const READYM = { ok: 'b-green', short: 'b-red', hold: 'b-gray' };
+  const spW = t => esc(t).replace(/\*/g, '*<wbr>'); // 規格太長時在「*」斷行（不會斷在數字中間）
+  const showProj = () => GCQ.store.get('m.proj') !== '0';
+  const showKg = () => GCQ.store.get('m.kg') !== '0';
+  // 搜尋字標黃（數字、#4 這種規格的找法不標，不然到處都是）
+  function hiM(text, q) {
+    const t = String(text == null ? '' : text);
+    const words = String(q || '').split(/\s+/).filter(w => w && !/^\d+$/.test(w) && !/^#/.test(w));
+    if (!words.length || !t) return esc(t);
+    const re = new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+    return t.split(re).map((p, i) => (i % 2 ? `<mark>${esc(p)}</mark>` : esc(p))).join('');
+  }
+  // 和引擎的 searchKey 一樣：全形英數換半形、× 換 x、拿掉空白、小寫
+  const skey = s => String(s || '').replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/×/g, 'x').replace(/\s+/g, '').toLowerCase();
+  function dayTag(dd) {
+    if (dd == null) return '';
+    if (dd < 0) return `<span class="badge b-red">逾期 ${-dd} 天</span>`;
+    if (dd === 0) return '<span class="badge b-amber">今天</span>';
+    if (dd === 1) return '<span class="badge b-blue">明天</span>';
+    return '';
+  }
+  // orderCard：一筆訂單。L＝list（kind、cols）；g＝這一組；mx＝工程、預交日；o＝{open（展開的）, line（勾選中）}
+  function orderCard(r, L, g, mx, o) {
+    const ix = L.ix || (L.ix = Object.fromEntries((L.cols || []).map((c, i) => [c.k, i])));
+    const v = k => (ix[k] != null ? r.c[ix[k]] || '' : '');
+    const m = mx[r.i] || {};
+    const q = (ws.filter || {}).q || '';
+    const open = o.open.has(r.i);
+    const dateH = `<span class="dt${r.past ? ' c-r' : r.nod ? ' c-m' : ''}">${esc(m.d || v('date'))}</span>${dayTag(m.dd)}`;
+    let t1, t2, meta;
+    if (L.kind === 'spec') {
+      t1 = dateH;
+      t2 = `<b>${hiM(v('cust'), q)}</b><span class="t2">・${hiM(v('order'), q)}</span>`;
+      meta = [hiM(v('sales'), q), v('after') !== '' ? `扣完剩 <span class="${r.zero ? 'c-m' : ''}">${esc(v('after'))}</span>` : ''];
+    } else if (L.kind === 'cust') {
+      t1 = `<span class="sp">${spW(v('spec'))}</span>`;
+      t2 = `${dateH}<span class="t2">・${hiM(v('order'), q)}</span>`;
+      meta = [hiM(v('sales'), q)];
+    } else { // 交期：組的標題就是日子（逾期那一組才寫每一筆的日子）
+      t1 = `<b>${hiM(v('cust'), q)}</b>`;
+      t2 = `<span class="sp">${spW(v('spec'))}</span>`;
+      meta = [g && g.over ? dateH : '', hiM(v('order'), q), hiM(v('sales'), q)];
+    }
+    let status = v('status');
+    if (L.kind === 'date' && g && g.over) status = status.replace(/‧逾期 \d+ 天$/, ''); // 已經寫在日子旁邊
+    const tone = r.tone === 'short' ? 'c-r' : r.tone === 'hold' ? 'c-m' : 'c-g';
+    // 工程：一行（簡稱）；展開、或搜尋的字只在全名裡，就寫全名
+    let pj = '';
+    if (showProj() && (m.p || m.pf)) {
+      const qk = skey(q);
+      const onlyFull = !!(m.pf && qk && skey(m.pf).includes(qk) && !skey(m.p).includes(qk));
+      const full = open || onlyFull;
+      pj = `<div class="pj${full ? ' full' : ''}"><span class="pjl">工程</span>${hiM(full ? (m.pf || m.p) : m.p, q)}</div>`;
+    }
+    const kg = showKg() && v('weight') ? `<span class="kg">${esc(v('weight'))}</span>` : '';
+    const sel = o.line && ui.sel.has(r.i);
+    let h = `<div class="mo${r.ins ? ' ins' : ''}${open ? ' open' : ''}${sel ? ' picked' : ''}" data-i="${r.i}" data-spec="${esc(r.spec)}" role="button" tabindex="0"${o.line ? '' : ` aria-expanded="${open}"`}>`;
+    if (o.line) h += `<label class="mck"><input type="checkbox" data-i="${r.i}"${sel ? ' checked' : ''} aria-label="勾選這筆"></label>`;
+    h += `<div class="mob"><div class="r1"><span class="t1">${t1}</span><span class="q">${esc(v('qty'))}</span></div>`;
+    h += `<div class="r2"><span class="t2x">${t2}</span>${kg}</div>${pj}`;
+    h += `<div class="r4"><span class="meta">${meta.filter(Boolean).join('<span class="sep">・</span>')}</span>` +
+      `<span class="badge ${READYM[r.rt] || 'b-gray'}${r.h ? ' man' : ''}">${esc(v('ready'))}</span><span class="stt ${tone}">${esc(status)}</span></div>`;
+    if (open && !o.line) {
+      h += '<div class="mact">' + (L.kind !== 'spec' ? '<button type="button" class="btn sm" data-act="spec">看這個規格的可接單</button>' : '') +
+        '<button type="button" class="btn sm" data-act="no">複製訂單號</button><button type="button" class="btn sm" data-act="row">複製這一筆</button></div>';
+    }
+    return h + '</div></div>';
+  }
+  // 規格卡：標題（規格）／右邊可接或缺多少；燈號、庫存和未交；用完、不足的日子
+  function specCard(g, note) {
+    const parts = String(g.sum || '').split('｜');
+    const rest = parts.slice(2).join('・');
+    return `<div class="mcard spc" role="button" tabindex="0" data-m="spec" data-spec="${esc(g.key)}">` +
+      `<div class="r1"><span class="t1 sp">${spW(g.title)}</span><span class="big ${RIGHT[g.tone] || ''}">${esc(g.right || '')}</span></div>` +
+      `<div class="r2">${g.pill ? `<span class="badge ${LV[g.lv] || 'b-gray'}">${esc(g.pill)}</span>` : ''}<span class="t2 s">${esc(parts.slice(0, 2).join('・'))}</span>${PSVG.chev}</div>` +
+      (rest ? `<div class="r3 ${/不足|缺/.test(rest) ? 'c-r' : 't2'}">${esc(rest)}</div>` : '') + (note || '') + '</div>';
+  }
+  function alertCard(it) {
+    const c = it.cells || [];
+    const T = i => (((c[i] || {}).t) || [])[0] || '';
+    const SUB = i => ((c[i] || {}).sub) || [];
+    const short = (c[3] || {}).c === 'r';
+    const need = T(3) && T(3) !== '—' ? `<span class="big ${short ? 'c-r' : (c[3] || {}).c === 'a' ? 'c-a' : ''}">需補 ${esc(T(3))}</span>` : '';
+    let when = '';
+    if (T(2) === '—') when = SUB(2).join('、');
+    else if (short) when = (T(2) === '沒填預交日' ? '有訂單沒填預交日，現在就不足' : T(2) + '起不足') + (SUB(2).length ? '，' + SUB(2).join('、') : '');
+    else when = (T(2) + ' ' + SUB(2).join('、')).trim();
+    const stock = '庫存 ' + T(1) + (SUB(1).length ? '（' + SUB(1).join('・') + '）' : '');
+    const dl = T(4) && T(4) !== '—' ? `最晚 ${esc(T(4))} ${esc(SUB(4).join('、'))}` : '';
+    let h = `<div class="mcard al" role="button" tabindex="0" data-m="spec" data-spec="${esc(it.spec)}">`;
+    h += `<div class="r1"><span class="t1 sp">${spW(it.spec)}</span>${need}</div>`;
+    h += `<div class="r2"><span class="badge ${LV[it.lv] || 'b-gray'}">${esc(it.label)}</span><span class="s ${(c[4] || {}).sc === 'r' ? 'c-r' : LVTXT[it.lv] || ''}">${dl}</span>${PSVG.chev}</div>`;
+    h += `<div class="r3 t2">${esc([stock, when].filter(Boolean).join('・'))}</div>`;
+    // 清單上只寫首筆不足的訂單（全公司、製令在規格明細裡）
+    const notes = SUB(0).filter(x => /^首筆/.test(x)).concat(SUB(3).map(x => '需補' + x));
+    if (notes.length) h += `<div class="r3 t3 small">${esc(notes.join('；'))}</div>`;
+    if (T(5) && T(5) !== '—') h += `<div class="r3 small ${(c[5] || {}).sc === 'r' ? 'c-r' : 'c-p'}">已提需求 ${esc(T(5))}${SUB(5).length ? '（' + esc(SUB(5).join('、')) + '）' : ''}</div>`;
+    return h + '</div>';
+  }
+  function mHead(w) {
+    const h = w.head || {};
+    let lv = 'ok';
+    for (const c of h.chips || []) { if (c.lv === 'err' || c.lv === 'none') lv = 'bad'; else if (c.lv === 'warn' && lv !== 'bad') lv = 'warn'; }
+    const sk = (h.skipped || []).length;
+    return `<button type="button" class="mhead" data-m="head"><span class="dot ${lv}"></span><span class="t">${esc(String(h.info || '').replace(/｜/g, '・'))}${sk ? `・沒納入 ${sk} 筆` : ''}</span><span class="lnk">檔案</span></button>`;
+  }
+  function mTabs(w) {
+    return '<nav class="mtabs" role="tablist">' + (w.tabs || []).map(t => {
+      const on = w.tab === t.key;
+      return `<button type="button" role="tab" data-tab="${t.key}" class="${on ? 'on' : ''}" aria-selected="${on}">${esc(t.label)}${t.n ? `<span class="badge ${TABTONE[t.tone] || 'b-gray'}">${esc(t.n)}</span>` : ''}</button>`;
+    }).join('') + '</nav>';
+  }
+  function mToolBtns(w) {
+    const f = w.filter || {};
+    const n = (f.short ? 1 : 0) + (f.unconf ? 1 : 0) + (f.sales ? 1 : 0) + (f.manual ? 1 : 0);
+    return `<button type="button" class="mbtn${n ? ' on' : ''}" data-m="filter">${PSVG.filt}篩選${n ? '・' + n : ''}</button>` +
+      `<button type="button" class="mbtn ic${ui.line ? ' on' : ''}" data-m="more" aria-label="更多（勾選出貨傳 LINE）">${PSVG.dots}</button>`;
+  }
+  function mChips(w) {
+    const f = w.filter || {};
+    const chips = [];
+    if (f.sales) chips.push(['sales', '業務：' + f.sales]);
+    if (f.short) chips.push(['short', '只看不足']);
+    if (f.unconf) chips.push(['unconf', '只看待確認']);
+    if (f.manual) chips.push(['manual', '只看手動備妥']);
+    if (w.tab === 'cust' && w.sort) chips.push(['sort', '排序：' + (((w.sorts || []).find(s => s.k === w.sort) || {}).t || w.sort)]);
+    let h = '';
+    if (chips.length) {
+      h += '<div class="mchips">' + chips.map(([k, t]) => `<span class="mchip">${esc(t)}<button type="button" data-m="unset" data-x="${k}" aria-label="拿掉「${esc(t)}」">${PSVG.x}</button></span>`).join('') +
+        (f.active && chips.length > 1 ? '<button type="button" class="lnk small" data-a="clear">全部清掉</button>' : '') + '</div>';
+    }
+    if (w.tab === 'cust') h += `<div class="seg mseg"><button type="button" data-g="" class="${w.custGroup !== 'date' ? 'on' : ''}">依客戶</button><button type="button" data-g="date" class="${w.custGroup === 'date' ? 'on' : ''}">依交期</button></div>`;
+    return h;
+  }
+  function shortSum(t) {
+    const p = String(t || '').split('｜');
+    if (/^排序：/.test(p[0]) && p[1]) return p[0] + '・' + p[1];
+    return p[0];
+  }
+  function mList(w) {
+    const L = w.list;
+    if (!L) return '';
+    const f = w.filter || {};
+    const mx = w.mx || {};
+    const o = { open: ui.mopen, line: ui.line };
+    let h = `<p class="small t2 ksum">${esc(shortSum(L.summary))}</p>`;
+    if (L.holdSum) h += `<p class="small c-a">${esc(L.holdSum)}（倉庫電腦設的）</p>`;
+    if (!L.groups.length) return h + `<div class="card pad">${esc(L.empty)}</div>`;
+    if (L.kind === 'spec') {
+      // 有搜尋、篩選（或正在勾選出貨）時，符合的訂單直接列在規格卡下面
+      const inline = f.active || ui.line;
+      for (const g of L.groups) {
+        const note = f.active && g.all ? `<div class="r3 t2">符合 ${g.rows.length} 筆${g.all > g.rows.length ? `（這個規格共 ${g.all} 筆）` : ''}</div>` : '';
+        h += '<section class="mgrp">' + specCard(g, note) + (inline ? g.rows.map(r => orderCard(r, L, g, mx, o)).join('') : '') + '</section>';
+      }
+      return h;
+    }
+    const many = L.groups.length > 8 && !f.active;
+    for (const g of L.groups) {
+      const open = ui.open.has(g.key) || (!many && !ui.closed.has(g.key)) || ui.allOpen;
+      const tags = (g.tags || []).map(t => `<span class="badge ${TAG[t.tone] || 'b-gray'}">${esc(t.text)}</span>`).join('');
+      h += `<section class="mgrp${open ? ' open' : ''}" data-key="${esc(g.key)}"><button type="button" class="kgh mgh${g.over ? ' over' : ''}" aria-expanded="${open}">` +
+        `<span class="arw">${open ? '▾' : '▸'}</span><span class="kt"><b>${esc(g.title)}</b>${tags}</span><span class="ks t2">${esc(g.sum)}</span></button>`;
+      if (open) h += g.rows.map(r => orderCard(r, L, g, mx, o)).join('');
+      h += '</section>';
+    }
+    if (many) h += `<p class="small"><button type="button" class="lnk" data-a="openAll">${ui.allOpen ? '全部收起來' : '全部展開'}</button></p>`;
+    return h;
+  }
+  function mAlerts(w) {
+    const a = w.alerts;
+    if (!a) return '<div class="card pad">沒有預警的資料。</div>';
+    let h = '<div class="mchips2">' + (a.chips || []).map(c => `<span class="mpill">${esc(c.text.replace(/ \d+$/, ''))}<b class="${c.n ? LVTXT[c.lv] || '' : 't3'}">${c.n}</b></span>`).join('') + '</div>';
+    h += `<div class="mhd"><b>要提需求的規格</b><span class="t2">${esc(a.info)}</span></div>`;
+    if (a.none) h += `<div class="card pad">${esc(a.none)}</div>`;
+    h += (a.items || []).map(alertCard).join('');
+    if (a.later) h += `<p class="t2 small">另外 ${a.later} 個規格還有時間提需求（到時候會出現在這裡）。</p>`;
+    if (a.beyond) h += `<p class="c-a small">${esc(a.beyond)}</p>`;
+    if (a.text) h += `<button type="button" class="btn line mwide" data-a="alertCopy">${GCQ.ICO.cpy}複製預警（LINE）</button>`;
+    h += `<details class="msum"><summary>怎麼算的</summary><p class="t3 small">${esc(a.desc || '')}</p></details><p class="small t2">${esc(w.overview || '')}</p>`;
+    return h;
+  }
+  function mShort(w) {
+    const s = w.short || {};
+    if (s.none) return `<div class="card pad">${esc(s.none)}</div>`;
+    let h = `<div class="mhd"><b>${esc(s.title)}</b></div><p class="small t2">${esc(s.info)}</p>`;
+    if (s.unconfirmed) h += '<p class="c-a small">不夠扣的訂單裡有「待確認」的單，確認後缺口可能會變。</p>';
+    for (const r of s.rows || []) {
+      h += `<div class="mcard" role="button" tabindex="0" data-m="spec" data-spec="${esc(r.spec)}"><div class="r1"><span class="t1 sp">${spW(r.spec)}</span><span class="big c-r">缺 ${esc(r.total)}</span></div>` +
+        `<div class="r2"><span class="t2 s">開始不足 ${esc(r.when)}</span>${PSVG.chev}</div>` + (r.sub || []).map(x => `<div class="r3 t2 small">${esc(x)}</div>`).join('') +
+        `<div class="mol">${(r.orders || []).map(x => `<div>${esc(x)}</div>`).join('')}</div></div>`;
+    }
+    if (s.message) h += `<button type="button" class="btn line mwide" data-a="shortCopy">${GCQ.ICO.cpy}複製缺口訊息（LINE）</button><details class="msum"><summary>看要貼到 LINE 的內容</summary><textarea class="memo" readonly spellcheck="false">${esc(s.message)}</textarea></details>`;
+    return h;
+  }
+  function mDiff(w) {
+    const d = w.diff || {};
+    if (d.err) return `<div class="card pad c-r">${esc(d.err)}</div>`;
+    if (d.first) return `<div class="card pad">${esc(d.first)}</div>`;
+    let h = `<p class="small t2">${esc(d.base || '')}</p>`;
+    if (d.exclude) h += `<p class="small c-a">${esc(d.exclude)}</p>`;
+    h += '<div class="mchips2 wrap">' + (d.chips || []).map(c => `<span class="mpill${c.kind === 'bad' ? ' c-r' : c.kind === 'good' ? ' c-g' : ''}">${esc(c.text)}</span>`).join('') + '</div>';
+    if (d.none) return h + `<div class="card pad">${esc(d.none)}</div>`;
+    for (const s of d.sections || []) {
+      const open = ui.dopen.has(s.key) ? ui.dopen.get(s.key) : s.open;
+      h += `<section class="mgrp${open ? ' open' : ''}" data-dkey="${esc(s.key)}"><button type="button" class="kgh mgh dgh" aria-expanded="${open}"><span class="arw">${open ? '▾' : '▸'}</span><span class="kt"><b>${esc(s.title)}</b><span class="badge b-gray">${s.n}</span></span></button>`;
+      if (open) {
+        for (const r of s.rows) {
+          const two = s.head[1] === '訂單';
+          const title = two ? `<b>${esc(r[0])}</b><span class="t2">・${esc(r[1])}</span>` : `<b class="sp">${spW(r[0])}</b>`;
+          const from = two ? 2 : 1;
+          const kv = s.head.slice(from).map((hd, i) => (r[from + i] ? `<span class="kv"><span class="t2">${esc(hd)}</span> ${esc(r[from + i])}</span>` : '')).join('');
+          h += `<div class="mcard dc"><div class="r1"><span class="t1">${title}</span></div><div class="kvs">${kv}</div></div>`;
+        }
+      }
+      h += '</section>';
+    }
+    if (d.text) h += `<button type="button" class="btn line mwide" data-a="diffCopy">${GCQ.ICO.cpy}複製變化摘要（LINE）</button>`;
+    return h;
+  }
+  function mBody(w) {
+    switch (w.tab) {
+      case 'alert': return mAlerts(w);
+      case 'spec': case 'cust': return mList(w);
+      case 'short': return mShort(w);
+      case 'diff': return mDiff(w);
+    }
+    return '';
+  }
+  // 手機的畫面：打字時搜尋框不重畫（注音、手寫還在選字時不會被打斷），只換下面的內容
+  function paintPhone() {
+    const w = ws;
+    const tools = w.tab === 'spec' || w.tab === 'cust';
+    const q = root.querySelector('.mk .kq');
+    if (q && tools && document.activeElement === q && root.querySelector('.mk').dataset.mtab === w.tab) {
+      root.querySelector('.mhead').outerHTML = mHead(w);
+      root.querySelector('.mtabs').outerHTML = mTabs(w);
+      root.querySelector('.mtb').innerHTML = mToolBtns(w);
+      root.querySelector('.mchipsbox').innerHTML = mChips(w);
+      root.querySelector('.mbody').innerHTML = mBody(w);
+      return;
+    }
+    let h = `<div class="mk" data-mtab="${esc(w.tab)}">` + mHead(w) + mTabs(w);
+    if (tools) {
+      h += `<div class="mtools"><label class="msearch">${GCQ.ICO.sr}<input class="kq" type="search" placeholder="規格、客戶、工程、訂單" value="${esc((w.filter || {}).q || '')}" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋"></label><span class="mtb">${mToolBtns(w)}</span></div>`;
+      h += `<div class="mchipsbox">${mChips(w)}</div>`;
+    }
+    h += `<div class="kbody mbody">${mBody(w)}</div></div>`;
+    root.innerHTML = h;
+  }
+  function findRowM(i) {
+    for (const g of ((ws && ws.list) || {}).groups || []) for (const r of g.rows) if (r.i === i) return { r, g };
+    return null;
+  }
+  function rowText(r, L) { return (L.cols || []).map((c, k) => (r.f && r.f[k]) || r.c[k] || '').join('\t'); }
+  async function cardAct(act, r, L) {
+    const ix = L.ix || {};
+    const no = ix.order != null ? r.c[ix.order] : '';
+    if (act === 'no') { if (await copyText(no)) toast('已複製「' + no + '」。'); }
+    else if (act === 'row') { if (await copyText(rowText(r, L))) toast('已複製這一筆，可以貼到 Excel 或 LINE。'); }
+    else if (act === 'spec') openSpecM(r.spec);
+  }
+  // 規格明細要用的這一組（不換掉目前的分頁、篩選）：有篩選時另外拿「全部的訂單」
+  function specGroupM(spec) {
+    const cur = ws, f = cur.filter || {};
+    const find = w => ((((w || {}).list) || {}).groups || []).find(x => x.key === spec) || null;
+    try {
+      const w1 = call('kc', { op: 'tab', tab: 'spec' });
+      let g = find(w1), all = null;
+      const mx = Object.assign({}, w1.mx || {});
+      if (!g || (f.active && g.rows.length < g.all)) {
+        call('kc', { op: 'clear' });
+        const w2 = call('kc', { op: 'tab', tab: 'spec' });
+        all = find(w2);
+        Object.assign(mx, w2.mx || {});
+        call('kc', { op: 'filter', q: f.q || '', short: !!f.short, unconf: !!f.unconf, sales: f.sales || '', manual: !!f.manual });
+        if (!g) { g = all; all = null; }
+      }
+      return g ? { g, all, mx, L: { kind: 'spec', cols: (w1.list || {}).cols || [] } } : null;
+    } catch (e) {
+      toast(e.message, { err: true });
+      return null;
+    } finally {
+      if (cur.tab !== 'spec') { try { call('kc', { op: 'tab', tab: cur.tab }); } catch (e) { /* 下一次畫面會再設 */ } }
+    }
+  }
+  function openSpecM(spec) {
+    const got = specGroupM(spec);
+    if (!got) { toast('找不到這個規格（可能已經沒有訂單）。', { err: true }); return; }
+    const sh = sheet({ title: '規格明細' });
+    const b = sh.body;
+    const st = { all: false, open: new Set() };
+    const draw = () => {
+      const g = st.all && got.all ? got.all : got.g;
+      const parts = String(g.sum || '').split('｜');
+      const tiles = [];
+      let used = 0;
+      const m1 = /^庫存 (.+)$/.exec(parts[0] || '');
+      if (m1) { tiles.push(['庫存', m1[1]]); used = 1; }
+      const m2 = /^未交 (\d+) 筆共 (.+)$/.exec(parts[used] || '');
+      if (m2) { tiles.push(['未交 ' + m2[1] + ' 筆', m2[2]]); used++; } else if (parts[used] === '沒有未交訂單') { tiles.push(['未交', '沒有']); used++; }
+      const rest = (g.info || []).some(l => l.label === '開始缺' || l.label === '用完日') ? [] : parts.slice(used);
+      let h = `<div class="msd-t"><div class="sp">${spW(g.title)}</div></div><section class="mcard msum2">`;
+      h += `<div class="r1">${g.pill ? `<span class="badge ${LV[g.lv] || 'b-gray'}">${esc(g.pill)}</span>` : ''}<span class="huge ${RIGHT[g.tone] || ''}">${esc(g.right || '')}</span></div>`;
+      if (tiles.length) h += '<div class="tiles">' + tiles.map(([k, v]) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('') + '</div>';
+      if (rest.length) h += `<div class="ilines"><div class="${/不足|缺/.test(rest.join('')) ? 'c-r' : ''}">${esc(rest.join('・'))}</div></div>`;
+      if ((g.info || []).length) {
+        h += '<div class="ilines">' + g.info.map(l => `<div class="${l.tone === 'red' || l.tone === 'short' ? 'c-r' : l.tone === 'amber' || l.tone === 'zero' ? 'c-a' : l.tone === 'green' || l.tone === 'ok' ? 'c-g' : ''}">${l.label ? `<span class="lb">${esc(l.label)}</span>` : ''}${esc(l.text)}</div>`).join('') + '</div>';
+      }
+      if (g.copy) h += `<button type="button" class="btn line mwide" data-x="copy">${GCQ.ICO.cpy}複製可接單（LINE）</button>`;
+      h += '</section>';
+      h += `<div class="mhd"><b>未交訂單 ${g.rows.length} 筆</b><span class="t2">照扣庫存的順序</span></div>`;
+      if (got.all) {
+        h += st.all ? `<div class="mnote">已列出這個規格全部的訂單（不管篩選）。<button type="button" class="lnk" data-x="filt">只看符合篩選的 ${got.g.rows.length} 筆</button></div>`
+          : `<div class="mnote">有搜尋或篩選：只列出符合的 ${got.g.rows.length} 筆。<button type="button" class="lnk" data-x="all">看這個規格全部 ${got.all.rows.length} 筆</button></div>`;
+      }
+      if (!g.rows.length) h += `<div class="card pad t2">${g.all === 0 ? '這個規格沒有未交訂單。' : '沒有符合的訂單。'}</div>`;
+      h += g.rows.map(r => orderCard(r, got.L, g, got.mx, { open: st.open, line: false })).join('');
+      b.innerHTML = `<div class="msd">${h}</div>`;
+    };
+    draw();
+    b.addEventListener('click', e => {
+      const x = e.target.closest('[data-x]');
+      if (x) {
+        if (x.dataset.x === 'copy') copyLine((st.all && got.all ? got.all : got.g).copy, '可接單');
+        if (x.dataset.x === 'all' || x.dataset.x === 'filt') { st.all = x.dataset.x === 'all'; draw(); }
+        return;
+      }
+      const a = e.target.closest('[data-act]');
+      const mo = e.target.closest('.mo');
+      if (!mo) return;
+      const g = st.all && got.all ? got.all : got.g;
+      const r = g.rows.find(z => z.i === +mo.dataset.i);
+      if (!r) return;
+      if (a) { cardAct(a.dataset.act, r, got.L); return; }
+      if (st.open.has(r.i)) st.open.delete(r.i); else st.open.add(r.i);
+      mo.outerHTML = orderCard(r, got.L, g, got.mx, { open: st.open, line: false });
+    });
+  }
+  function filterNowM(patch) {
+    const f = ws.filter || {};
+    apply(Object.assign({ op: 'filter', q: f.q || '', short: !!f.short, unconf: !!f.unconf, sales: f.sales || '', manual: !!f.manual }, patch));
+  }
+  // 篩選（從下面拉上來的半頁）：改了馬上套用，下面的「看結果」寫目前有幾筆
+  function openFilterM() {
+    const sh = sheet({ title: '篩選', cls: 'bottom' });
+    const b = sh.body;
+    const draw = () => {
+      const w = ws, f = w.filter || {};
+      const row = (attr, on, text, note, type) => `<label class="mrow"><input type="${type || 'checkbox'}"${type === 'radio' ? ' name="msort"' : ''} ${attr}${on ? ' checked' : ''}><span class="tx">${esc(text)}</span>${note ? `<span class="t2 small">${esc(note)}</span>` : ''}</label>`;
+      let h = '<div class="mfs"><div class="lab">業務</div><div class="mchoice">' + [''].concat(w.salesOpts || []).map(s => `<button type="button" class="mopt${(f.sales || '') === s ? ' on' : ''}" data-fs="${esc(s)}" aria-pressed="${(f.sales || '') === s}">${esc(s || '全部')}</button>`).join('') + '</div>';
+      h += '<div class="lab">只看</div>' + row('data-ff="short"', f.short, '只看不足', '庫存不夠交的') + row('data-ff="unconf"', f.unconf, '只看待確認', '');
+      if (w.holdN || f.manual) h += row('data-ff="manual"', f.manual, '只看手動備妥', (w.holdN || 0) + ' 筆，倉庫電腦設的');
+      if (w.tab === 'cust') {
+        h += `<div class="lab">分組</div><div class="seg mseg"><button type="button" data-fg="" class="${w.custGroup !== 'date' ? 'on' : ''}">依客戶</button><button type="button" data-fg="date" class="${w.custGroup === 'date' ? 'on' : ''}">依交期</button></div>`;
+        h += '<div class="lab">排序（只在這支手機）</div>' + (w.sorts || []).map(o => row(`data-fsort="${esc(o.k)}"`, (w.sort || '') === o.k, o.t, '', 'radio')).join('');
+      }
+      h += '<div class="lab">卡片上顯示</div>' + row('data-ft="proj"', showProj(), '工程名稱', '一行，點卡片看全名') + row('data-ft="kg"', showKg(), '重量', '在數量下面');
+      const L = w.list || {};
+      const cnt = w.tab === 'spec' ? `${(L.groups || []).length} 個規格・${L.shown || 0} 筆` : `${L.shown || 0} 筆訂單`;
+      h += `<div class="mfoot"><button type="button" class="btn" data-fx="clear">全部清掉</button><button type="button" class="btn pri" data-fx="done">看結果（${esc(cnt)}）</button></div></div>`;
+      b.innerHTML = h;
+    };
+    draw();
+    b.addEventListener('click', e => {
+      const s = e.target.closest('[data-fs]');
+      if (s) { filterNowM({ sales: s.dataset.fs }); draw(); return; }
+      const g = e.target.closest('[data-fg]');
+      if (g) { apply({ op: 'group', group: g.dataset.fg }); draw(); return; }
+      const x = e.target.closest('[data-fx]');
+      if (x && x.dataset.fx === 'done') { sh.close(); return; }
+      if (x && x.dataset.fx === 'clear') {
+        apply({ op: 'clear' });
+        if (ws.tab === 'cust' && ws.sort) apply({ op: 'sort', sort: '', desc: false });
+        draw();
+      }
+    });
+    b.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.ff) filterNowM({ [t.dataset.ff]: t.checked });
+      else if (t.dataset.fsort != null) apply({ op: 'sort', sort: t.dataset.fsort, desc: false });
+      else if (t.dataset.ft) { GCQ.store.set('m.' + t.dataset.ft, t.checked ? '1' : '0'); paint(); }
+      draw();
+    });
+  }
+  function headSheetM() {
+    const h = ws.head || {};
+    const sk = h.skipped || [];
+    const sh = sheet({ title: '庫存分析的資料' });
+    sh.body.innerHTML = '<div class="card pad mlines">' + (h.chips || []).map(c => `<div><span class="dot ${c.lv === 'ok' ? 'ok' : c.lv === 'warn' ? 'warn' : 'bad'}"></span>${esc(c.text)}</div>`).join('') +
+      `<div class="t2">${esc(h.info || '')}</div></div>` +
+      (sk.length ? `<div class="mhd" style="margin-top:14px"><b>沒納入分析的 ${sk.length} 筆</b></div><div class="gc">` + sk.map(r => `<div class="mcard"><div class="r1"><span class="t1">${esc(r[0])}<span class="t2">・${esc(r[1])}</span></span></div><div class="r2 t2">${esc(r[2])}</div><div class="r3 c-a small">${esc(r[3])}</div></div>`).join('') + '</div>' : '');
+  }
+  function moreMenuM(btn) {
+    const rc = btn.getBoundingClientRect();
+    const items = [];
+    if (ws.tab === 'spec' || ws.tab === 'cust') {
+      items.push([ui.line ? '關閉勾選' : '勾選出貨 → 組 LINE 訊息', () => {
+        ui.line = !ui.line;
+        if (!ui.line) ui.sel.clear();
+        paint();
+        if (ui.line) toast('點訂單卡片打勾，再按下面的「組 LINE 訊息」。');
+      }]);
+    }
+    const sk = ((ws.head || {}).skipped || []).length;
+    items.push(['看庫存分析的檔案' + (sk ? `（沒納入 ${sk} 筆）` : ''), headSheetM]);
+    GCQ.grid.menu(rc.right - 240, rc.bottom + 6, items);
+  }
+  // 手機上點到的東西：先處理卡片自己的，處理了回傳 true
+  function phoneClick(e) {
+    const m = e.target.closest('[data-m]');
+    const ck = e.target.closest('.mo input[type=checkbox][data-i]');
+    if (ck) { // 勾選出貨：點到勾勾
+      const i = +ck.dataset.i;
+      if (ck.checked) ui.sel.add(i); else ui.sel.delete(i);
+      ck.closest('.mo').classList.toggle('picked', ck.checked);
+      lineBar();
+      return true;
+    }
+    if (e.target.closest('.mck')) return true; // label 會再點一次勾勾
+    const act = e.target.closest('.mo [data-act]');
+    if (act) {
+      const f = findRowM(+act.closest('.mo').dataset.i);
+      if (f) cardAct(act.dataset.act, f.r, ws.list);
+      return true;
+    }
+    const mo = e.target.closest('.mo');
+    if (mo && !m) {
+      const f = findRowM(+mo.dataset.i);
+      if (!f) return true;
+      const i = f.r.i;
+      if (ui.line) {
+        if (ui.sel.has(i)) ui.sel.delete(i); else ui.sel.add(i);
+        const box = mo.querySelector('input[type=checkbox]');
+        if (box) box.checked = ui.sel.has(i);
+        mo.classList.toggle('picked', ui.sel.has(i));
+        lineBar();
+        return true;
+      }
+      if (ui.mopen.has(i)) ui.mopen.delete(i); else ui.mopen.add(i);
+      mo.outerHTML = orderCard(f.r, ws.list, f.g, ws.mx || {}, { open: ui.mopen, line: false });
+      return true;
+    }
+    if (!m) return false;
+    switch (m.dataset.m) {
+      case 'spec': openSpecM(m.dataset.spec); return true;
+      case 'filter': openFilterM(); return true;
+      case 'more': moreMenuM(m); return true;
+      case 'head': headSheetM(); return true;
+      case 'unset':
+        if (m.dataset.x === 'sort') apply({ op: 'sort', sort: '', desc: false });
+        else filterNowM({ [m.dataset.x]: m.dataset.x === 'sales' ? '' : false });
+        return true;
+    }
+    return false;
+  }
+
   // ---------- 畫面 ----------
   let root = null, ws = null;
   function paint() {
     if (!root || !ws) return;
     const w = ws;
     GCQ.setBadge((w.tabs || []).filter(t => t.key === 'alert').map(t => +t.n || 0)[0] || 0);
+    if (GCQ.phone()) { paintPhone(); lineBar(); return; }
     let h = head(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span>`;
     if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm${ui.line ? ' pri' : ' line'}" data-a="line">${ui.line ? '關閉 LINE 勾選' : '勾選出貨 → LINE'}</button>`;
     if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm" data-a="export">${GCQ.ICO.xls}匯出 Excel（${esc(w.exportWhat || '')}）</button>`;
@@ -235,19 +707,29 @@
     const f = w.filter || {};
     setParams({ t: w.tab === 'alert' ? '' : w.tab, q: f.q || '', sh: f.short, un: f.unconf, sa: f.sales || '', g: w.custGroup === 'date' ? 'date' : '' });
     paint();
+    if (w.openSpec && GCQ.phone()) openSpecM(w.openSpec); // 1.2.0 手機：直接開規格明細
   }
   function filterNow() {
+    // 畫面上沒有的勾選（手機的篩選收在「篩選」裡）照目前的設定
+    const f = (ws && ws.filter) || {};
     const q = root.querySelector('.kq');
-    apply({ op: 'filter', q: q ? q.value : '', short: !!(root.querySelector('.ksh') || {}).checked, unconf: !!(root.querySelector('.kun') || {}).checked, sales: (root.querySelector('.ksa') || {}).value || '', manual: !!(root.querySelector('.kma') || {}).checked });
+    const val = (sel, key, prop) => { const x = root.querySelector(sel); return x ? x[prop] : f[key]; };
+    apply({ op: 'filter', q: q ? q.value : (f.q || ''), short: !!val('.ksh', 'short', 'checked'), unconf: !!val('.kun', 'unconf', 'checked'), sales: val('.ksa', 'sales', 'value') || '', manual: !!val('.kma', 'manual', 'checked') });
   }
   const filterSoon = debounce(filterNow, 260);
 
   GCQ.view('kc', {
+    // 1.2.0 離開庫存分析時把「已勾選 N 筆」那條拿掉（以前換到別的分頁還會留在畫面上）
+    leave() {
+      const bar = document.querySelector('.linebar');
+      if (bar) bar.remove();
+      if (ui) { ui.line = false; ui.sel.clear(); }
+    },
     render(el, params) {
       root = el;
       const old = document.querySelector('.linebar');
       if (old) old.remove();
-      ui = { open: new Set(), closed: new Set(), allOpen: false, line: false, sel: new Set(), dopen: new Map(), scrollTo: '' };
+      ui = { open: new Set(), closed: new Set(), allOpen: false, line: false, sel: new Set(), dopen: new Map(), scrollTo: '', mopen: new Set() };
       if (!S.info.kc) { el.innerHTML = `<div class="card msgpage"><h2>沒有庫存分析</h2><p>${esc(S.info.kcNote || '')}</p></div>`; return; }
       // 網址帶的分頁、篩選、交期、規格
       safe(() => call('kc', { op: 'group', group: params.g === 'date' ? 'date' : '' }));
@@ -255,8 +737,13 @@
       if (params.spec) apply({ op: 'gotoSpec', spec: params.spec });
       else apply({ op: 'tab', tab: params.t || 'alert' });
       el.addEventListener('click', e => {
+        if (GCQ.phone() && phoneClick(e)) return;
         const t = e.target.closest('[data-tab]');
-        if (t) { ui.line = false; ui.sel.clear(); apply({ op: 'tab', tab: t.dataset.tab }); return; }
+        if (t) {
+          ui.line = false; ui.sel.clear(); apply({ op: 'tab', tab: t.dataset.tab });
+          if (GCQ.phone()) window.scrollTo(0, 0);
+          return;
+        }
         const g = e.target.closest('.seg [data-g]');
         if (g) { apply({ op: 'group', group: g.dataset.g }); return; }
         const cp = e.target.closest('[data-copy]');
@@ -299,12 +786,18 @@
           if (ws.tab === 'alert' || ws.tab === 'short' || ws.tab === 'cust') apply({ op: 'gotoSpec', spec: tr.dataset.spec });
         }
       });
-      el.addEventListener('input', e => { if (e.target.classList.contains('kq')) filterSoon(); });
+      // 注音、手寫還在選字時先不搜尋（選好字才搜）
+      el.addEventListener('input', e => { if (e.target.classList.contains('kq') && !e.isComposing) filterSoon(); });
+      el.addEventListener('compositionend', e => { if (e.target.classList.contains('kq')) filterSoon(); });
       el.addEventListener('change', e => {
         if (e.target.matches('.ksh,.kun,.ksa,.kma')) filterNow();
         if (e.target.matches('.kso')) apply({ op: 'sort', sort: e.target.value, desc: false });
       });
-      el.addEventListener('keydown', e => { if (e.target.classList.contains('kq') && e.key === 'Escape' && e.target.value) { e.target.value = ''; filterNow(); } });
+      el.addEventListener('keydown', e => {
+        if (!e.target.classList.contains('kq')) return;
+        if (e.key === 'Escape' && e.target.value) { e.target.value = ''; filterNow(); }
+        if (e.key === 'Enter' && GCQ.phone() && !GCQ.isComposing(e)) { filterNow(); e.target.blur(); } // 手機：按「搜尋」收鍵盤
+      });
       el.addEventListener('contextmenu', e => {
         const tr = e.target.closest('tr[data-i]');
         if (!tr) return;

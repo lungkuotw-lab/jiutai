@@ -2,7 +2,7 @@
 // 高成倉查詢網頁：共用的部分（讀連結、從 Apps Script 拿資料包、載入引擎、分頁切換、提示、複製、選單、明細視窗、下載、列印）。
 // 畫面上的表格、合計、搜尋、匯出檔都是引擎（engine.wasm，和倉庫工具同一份程式）算的，這裡只負責畫出來。
 const GCQ = (() => {
-  const VER = '1.1.0';
+  const VER = '1.2.0';
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NAV = [
@@ -74,6 +74,9 @@ const GCQ = (() => {
     return '<div class="lines">' + arr.map(l => `<div class="${l.c ? 'c-' + l.c : ''}${l.b ? ' b' : ''}">${esc(l.s)}</div>`).join('') + '</div>';
   }
   function isComposing(e) { return e.isComposing || e.keyCode === 229; }
+  // 1.2.0 手機（寬度 760 以下）：表格、庫存分析改成卡片；和 app.css 的手機斷點一樣
+  const PHONE = window.matchMedia ? matchMedia('(max-width: 760px)') : { matches: false };
+  const phone = () => !!PHONE.matches;
 
   // ---------- 連結（# 後面：u＝Apps Script 部署、s＝分享碼、v＝分頁，其他是分頁自己的） ----------
   function readHash() {
@@ -289,7 +292,7 @@ const GCQ = (() => {
   function sheet(o) {
     closeSheet(true);
     const shade = document.createElement('div');
-    shade.className = 'shade';
+    shade.className = 'shade' + (o.cls ? ' ' + o.cls : ''); // 1.2.0 cls＝bottom：手機從下面拉上來的半頁（篩選）
     shade.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="sh"><div class="ttl"></div><button type="button" class="x" aria-label="關閉">✕</button></div><div class="sb"></div></div>`;
     $('.ttl', shade).textContent = o.title || '';
     document.body.appendChild(shade);
@@ -390,6 +393,13 @@ const GCQ = (() => {
     const p = readHash();
     if (p.now) S.nowFix = p.now;
     window.addEventListener('hashchange', route);
+    // 1.2.0 轉橫、拉寬視窗跨過手機斷點：照新的寬度重畫（表格⇄卡片）
+    if (PHONE.addEventListener) PHONE.addEventListener('change', () => { if (S.view) route(); });
+    // 標題列的高度（手機上庫存分析的分頁列黏在它下面）
+    const bar = $('#bar');
+    const setBarH = () => document.documentElement.style.setProperty('--barh', bar.offsetHeight + 'px');
+    if (window.ResizeObserver) new ResizeObserver(setBarH).observe(bar);
+    setBarH();
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && curSheet) { e.preventDefault(); closeSheet(); } });
     $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v, {}); });
     $('#ptabs').addEventListener('click', e => {
@@ -452,7 +462,7 @@ const GCQ = (() => {
   function setBadge(n) { if (S.badge !== n) { S.badge = n; renderTabs(); } }
 
   return { VER, S, $, esc, svg, store, toast, copyText, copyLine, download, debounce, lines, isComposing, go, setParams, route, view, call, xlsx,
-    sheet, closeSheet, docHTML, printDoc, start, stampShort, setBadge, checkUpdate, loadEngine, nowISO, nowMs };
+    sheet, closeSheet, docHTML, printDoc, start, stampShort, setBadge, checkUpdate, loadEngine, nowISO, nowMs, phone };
 })();
 // 發票試算（iv.js，和網頁版同一份畫面）要用的：GCW.api 換成引擎和這台瀏覽器的記錄
 const GCW = {

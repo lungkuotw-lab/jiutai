@@ -16,6 +16,11 @@
   const tone = t => ({ red: 'red', amber: 'amber', purple: 'purple', blue: 'blue', steel: 'steel', green: 'green' }[t] || 'steel');
   function safe(fn) { try { return fn(); } catch (e) { toast(e.message, { err: true }); return null; } }
   function btn(label, ico, cls) { return `<button type="button" class="btn ${cls || ''}">${ico || ''}${esc(label)}</button>`; }
+  // 1.2.0 手機：上面的說明只留第一行（重點），其他收在「更多說明」裡
+  function sumLines(arr) {
+    if (!GCQ.phone() || !arr || arr.length < 2) return lines(arr);
+    return lines(arr.slice(0, 1)) + `<details class="msum"><summary>更多說明（${arr.length - 1} 行）</summary>${lines(arr.slice(1))}</details>`;
+  }
 
   // ====================== 明細 ======================
   function infoHTML(info) {
@@ -29,7 +34,7 @@
     b.innerHTML = infoHTML(r.info) + (r.status ? `<div class="st-line c-${r.statusTone || 's'}">${esc(r.status)}</div>` : '') +
       (r.note ? `<div class="note-box">備註：${esc(r.note)}</div>` : '') + '<div class="lines-grid"></div>' +
       `<div class="total"><span>${esc(r.qty || '')}</span><span>合計 <b>${esc(r.total)}</b> kg</span></div><div class="btnrow"></div>`;
-    const g = grid(b.querySelector('.lines-grid'), { free: true });
+    const g = grid(b.querySelector('.lines-grid'), { free: true, card: 'shipLines' });
     g.set(r.grid);
     const row = b.querySelector('.btnrow');
     if (r.planId) {
@@ -48,7 +53,7 @@
     if (!r) return;
     const sh = sheet({ title: r.title });
     sh.body.innerHTML = infoHTML(r.info) + (r.note ? `<div class="note-box">備註：${esc(r.note)}</div>` : '') + '<div class="lg"></div>';
-    grid(sh.body.querySelector('.lg'), { free: true }).set(r.grid);
+    grid(sh.body.querySelector('.lg'), { free: true, card: 'inLines' }).set(r.grid);
   }
   function openPlan(year, id) {
     const r = safe(() => call('plan', { year, id }));
@@ -58,15 +63,15 @@
     const b = sh.body;
     b.innerHTML = `<div class="st-line"><b>${esc(r.head)}</b></div><div class="st-line t2">${esc(r.sum)}${r.flags.length ? '　' + r.flags.map(f => `<span class="badge b-green">${esc(f)}</span>`).join(' ') : ''}</div>` +
       (r.note ? `<div class="note-box">備註：${esc(r.note)}</div>` : '') + '<div class="pg"></div><h3 class="h2" style="margin:14px 0 4px">每一次載貨</h3><div class="card pad loads"></div>';
-    grid(b.querySelector('.pg'), { free: true }).set(r.grid);
+    grid(b.querySelector('.pg'), { free: true, card: 'planItems' }).set(r.grid);
     const ld = b.querySelector('.loads');
     ld.innerHTML = (r.loads || []).map(l => `<div class="l ${l.c ? 'c-' + l.c : ''}"><button type="button" class="lnk" data-id="${l.id}">${esc(l.s)}</button></div>`).join('') || '<div class="empty">還沒有載過。</div>';
     ld.addEventListener('click', e => { const x = e.target.closest('[data-id]'); if (x) openShip(year, +x.dataset.id); });
   }
   function docButtons(row, args, docFn) {
-    const a = document.createElement('button'); a.type = 'button'; a.className = 'btn'; a.innerHTML = ICO.xls + '匯出 Excel';
+    const a = document.createElement('button'); a.type = 'button'; a.className = 'btn dl'; a.innerHTML = ICO.xls + '匯出 Excel'; // dl：手機上不顯示
     a.addEventListener('click', () => xlsx(args()));
-    const p = document.createElement('button'); p.type = 'button'; p.className = 'btn'; p.innerHTML = ICO.prt + '列印／存 PDF';
+    const p = document.createElement('button'); p.type = 'button'; p.className = 'btn dl'; p.innerHTML = ICO.prt + '列印／存 PDF';
     p.addEventListener('click', () => { const d = docFn(); if (d) printDoc(d); });
     row.append(a, p);
   }
@@ -76,9 +81,12 @@
     const sh = sheet({ title: r.title });
     const b = sh.body;
     const mopts = ['<option value="0">' + esc(r.roc + ' 年整年') + '</option>'].concat((r.months || []).map(m => `<option value="${m}"${m === r.month ? ' selected' : ''}>${m} 月</option>`));
+    const docPart = `<div class="tools"><b>銷貨明細</b><select class="sel cm">${mopts.join('')}</select><span class="grow"></span><span class="btnrow" style="margin:0"></span></div>` +
+      `<div class="docbox">${docHTML(r.doc)}</div>`;
+    const shipPart = `<h3 class="h2" style="margin:16px 0 4px">${esc(r.roc)} 年出貨給這個客戶的單</h3><div class="st-line t2">${esc(r.shipSum || '')}</div><div class="cg"></div>`;
     b.innerHTML = (r.note ? `<div class="note-box">備註：${esc(r.note)}</div>` : '') + (r.loan ? `<div class="st-line c-a">${esc(r.loan)}</div>` : '') +
-      `<div class="tools"><b>銷貨明細</b><select class="sel cm">${mopts.join('')}</select><span class="grow"></span><span class="btnrow" style="margin:0"></span></div>` +
-      `<div class="docbox">${docHTML(r.doc)}</div><h3 class="h2" style="margin:16px 0 4px">${esc(r.roc)} 年出貨給這個客戶的單</h3><div class="st-line t2">${esc(r.shipSum || '')}</div><div class="cg"></div>`;
+      // 1.2.0 手機：先看出貨的單（卡片），銷貨明細表收起來（要看再點開）
+      (GCQ.phone() ? shipPart + `<details class="mdoc"><summary>銷貨明細表（可以選月份）</summary>${docPart}</details>` : docPart + shipPart);
     const sel = b.querySelector('.cm');
     const cur = () => +sel.value;
     sel.addEventListener('change', () => {
@@ -86,8 +94,8 @@
       if (d) b.querySelector('.docbox').innerHTML = docHTML(d);
     });
     docButtons(b.querySelector('.btnrow'), () => ({ what: 'cust', year, id, month: cur() }), () => safe(() => call('doc', { what: 'cust', year, id, month: cur() })));
-    const g = grid(b.querySelector('.cg'), { free: true, onOpen: row => openShip(year, row.k) });
-    g.set(r.ships);
+    const g = grid(b.querySelector('.cg'), { free: true, card: 'custShips', onOpen: row => openShip(year, row.k) });
+    g.set(Object.assign({}, r.ships, { mk: r.mk }));
   }
   function openCard(year, pid) {
     const r = safe(() => call('card', { year, id: pid }));
@@ -97,16 +105,16 @@
     const p = r.prod || {};
     b.innerHTML = infoHTML([['規格', p.code], ['類別', p.cat], ['單位', p.unit], ['單重 kg', p.kg], ['狀態', p.off ? '停用' : '']]) +
       (p.note ? `<div class="note-box">備註：${esc(p.note)}</div>` : '') +
-      lines((r.sum || []).map((s, i) => ({ s, b: i === 0 }))) + '<div class="btnrow"></div><div class="kg"></div>';
-    docButtons(b.querySelector('.btnrow'), () => ({ what: 'card', year, id: pid }), () => safe(() => call('doc', { what: 'card', year, id: pid })));
-    grid(b.querySelector('.kg'), { free: true }).set(r.grid);
+      lines((r.sum || []).map((s, i) => ({ s, b: i === 0 }))) + '<div class="btnrow dlrow"></div><div class="kg"></div>';
+    docButtons(b.querySelector('.dlrow'), () => ({ what: 'card', year, id: pid }), () => safe(() => call('doc', { what: 'card', year, id: pid })));
+    grid(b.querySelector('.kg'), { free: true, card: 'card' }).set(r.grid);
   }
   function openCount(year, id) {
     const r = safe(() => call('count', { year, id }));
     if (!r) return;
     const sh = sheet({ title: r.title });
     sh.body.innerHTML = infoHTML(r.info) + `<div class="st-line">${esc(r.sum)}</div>` + (r.note ? `<div class="note-box">備註：${esc(r.note)}</div>` : '') + '<div class="cg"></div>';
-    grid(sh.body.querySelector('.cg'), { free: true, onOpen: row => openCard(year, row.k), openLabel: '看進出明細' }).set(r.grid);
+    grid(sh.body.querySelector('.cg'), { free: true, card: 'count', onOpen: row => openCard(year, row.k), openLabel: '看進出明細' }).set(r.grid);
   }
   GCQ.open = { ship: openShip, in: openIn, plan: openPlan, cust: openCust, card: openCard, count: openCount };
 
@@ -140,14 +148,14 @@
         el.innerHTML = h;
         const xb = el.querySelector('.xb');
         if (key === 'ship') {
-          xb.innerHTML = btn('匯出這個月', ICO.xls) + ' ' + btn('匯出整年', ICO.xls);
+          xb.innerHTML = btn('匯出這個月', ICO.xls, 'dl') + ' ' + btn('匯出整年', ICO.xls, 'dl');
           const [b1, b2] = xb.querySelectorAll('button');
           b1.title = '和倉庫工具一樣的月表：左邊出貨、右邊進貨，一天黃一天白、每月總重';
           b2.title = '整年：每個月一張工作表，另外附總覽、品名、分次載';
           b1.addEventListener('click', () => xlsx({ what: 'ledger', year: st.y, month: st.m }));
           b2.addEventListener('click', () => xlsx({ what: 'ledger', year: st.y }));
         } else if (key === 'stock') {
-          xb.innerHTML = btn('匯出 Excel', ICO.xls) + ' ' + btn('列印／存 PDF', ICO.prt);
+          xb.innerHTML = btn('匯出 Excel', ICO.xls, 'dl') + ' ' + btn('列印／存 PDF', ICO.prt, 'dl');
           const [b1, b2] = xb.querySelectorAll('button');
           b1.addEventListener('click', () => xlsx({ what: 'stock', year: st.y, q: st.q, all: st.chk }));
           b2.addEventListener('click', () => { const d = safe(() => call('doc', { what: 'stock', year: st.y, q: st.q, all: st.chk })); if (d) printDoc(d); });
@@ -157,13 +165,13 @@
           const r = safe(() => call('gc', { year: st.y, tab: T.tab, month: st.m, q: st.q, chk: st.chk }));
           if (!r) return;
           st.m = r.month;
-          el.querySelector('.sum').innerHTML = lines(r.summary);
+          el.querySelector('.sum').innerHTML = sumLines(r.summary);
           const pl = el.querySelector('.pills');
           if (r.extra && r.extra.pills && r.extra.pills.length) {
             pl.hidden = false;
             pl.innerHTML = '<span class="t2" style="font-size:13px;align-self:center">盤點：</span>' + r.extra.pills.map(p => `<button type="button" class="pill${p.on ? ' on' : ''}" data-count="${p.id}" title="${p.on ? '目前的庫存從這次盤點算起；按一下看這次盤點' : '按一下看這次盤點'}">${esc(p.label)}</button>`).join('');
           } else pl.hidden = true;
-          g.set(r.grid);
+          g.set(r.mk ? Object.assign({}, r.grid, { mk: r.mk }) : r.grid); // 1.2.0 出貨：每張單的合計重量（手機卡片）
         };
         const save = () => setParams({ y: st.y === (years()[0] || {}).year ? '' : st.y, m: T.months ? st.m : '', q: st.q, all: st.chk });
         const yr = el.querySelector('.yr');
