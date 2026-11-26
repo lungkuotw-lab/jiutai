@@ -66,21 +66,103 @@
     return h;
   }
   const READY = { ok: 'b-green', short: 'b-red', hold: 'b-gray' };
-  function rowHTML(r, cols, kind) {
+  // 1.2.1 電腦版的訂單表：短欄（日期、訂單、客戶、數量、重量、業務、備妥、狀態…）一行不斷字，工程最多兩行、規格在「*」斷行；
+  // 每一組用同一份欄寬（上下對齊）。交期的逾期那一組，「逾期 N 天」從狀態移到客戶旁邊的紅色標籤（狀態只剩可出／缺 N）。
+  // 複製這一列照舊：客戶、狀態的 title 是原本的字。
+  const FLEX = { spec: ['cust'], cust: ['proj', 'spec'], date: ['proj', 'spec'] }; // 分剩下寬度的欄
+  const OVERDUE = /‧逾期 (\d+) 天$/;
+  const spWD = t => esc(t).replace(/\*/g, '*<wbr>');
+  function rowHTML(r, cols, kind, g) {
+    const si = cols.findIndex(c => c.k === 'status');
+    const od = kind === 'date' && g && g.over && si >= 0 ? OVERDUE.exec(r.c[si] || '') : null;
     const cells = cols.map((c, i) => {
       let cls = ['al', 'ac', 'ar'][c.a] || 'al';
       if (c.k === 'date' && r.past) cls += ' c-r'; else if (c.k === 'date' && r.nod) cls += ' c-m';
       if (c.k === 'gap' && r.gap) cls += ' c-r b';
       if (c.k === 'after' && r.zero) cls += ' c-s';
       if (c.k === 'status') cls += r.tone === 'short' ? ' c-r b' : r.tone === 'hold' ? ' c-m b' : ' c-g';
-      const full = r.f && r.f[i] ? ` title="${esc(r.f[i])}"` : '';
-      let v = esc(r.c[i] || '');
+      const text = r.c[i] || '';
+      let title = r.f && r.f[i] ? r.f[i] : '';
+      let v = esc(text);
+      if (c.k === 'proj') { v = `<div class="clamp2">${v}</div>`; title = title || text; }
+      else if (c.k === 'spec') { v = spWD(text); cls += ' spw'; }
+      else if (c.k === 'order' || (c.k === 'cust' && kind === 'date')) {
+        cls += ' wrapb'; // 字本身不斷；後面的標籤（待確認、逾期）位子不夠時排到下一行
+        v = `<span class="on">${v}</span>`;
+        if (c.k === 'cust') title = title || text;
+      } else {
+        cls += ' nw';
+        if (c.k === 'cust' || c.k === 'sales' || c.k === 'status') title = title || text; // 這幾欄特別長時會「…」，滑鼠停著看全文
+      }
+      if (od && c.k === 'status') { v = esc(text.replace(OVERDUE, '')); title = text; }
+      if (od && c.k === 'cust') v += ` <span class="badge b-red od">逾期 ${od[1]} 天</span>`;
       if (c.k === 'ready') v = `<span class="badge ${READY[r.rt] || 'b-gray'}${r.h ? ' man' : ''}">${v}</span>`; // 1.1.0 備妥（倉庫電腦設的；這裡只能看）
       if (c.k === 'order' && r.unc) v += ' <span class="badge b-amber">待確認</span>';
-      return `<td class="${cls}"${full}>${v}</td>`;
+      return `<td class="${cls}"${title ? ` title="${esc(title)}"` : ''}>${v}</td>`;
     }).join('');
     const chk = ui.line ? `<td class="ck"><input type="checkbox" data-i="${r.i}"${ui.sel.has(r.i) ? ' checked' : ''} aria-label="勾選這筆"></td>` : '';
     return `<tr data-i="${r.i}" data-spec="${esc(r.spec)}" class="${r.ins ? 'ins' : ''}">${chk}${cells}</tr>`;
+  }
+  // 欄寬：短欄量每一格的字有多寬（和畫面同一個字型），取最大的；規格也量（放得下就一行，不夠才在「*」斷行），
+  // 工程分剩下的寬度（最多兩行）。所有組共用同一份，上下對齊。視窗太窄時表格在框裡左右捲，不把短欄擠成兩行。
+  let measureCtx = null;
+  function colPlan(L, boxW) {
+    const flex = FLEX[L.kind] || [];
+    if (!measureCtx) { try { measureCtx = document.createElement('canvas').getContext('2d'); } catch (e) { measureCtx = null; } }
+    const fam = getComputedStyle(document.body).fontFamily;
+    const tw = (t, px, bold) => {
+      if (!measureCtx) return String(t || '').length * px; // 量不到就用字數估
+      measureCtx.font = `${bold ? 700 : 400} ${px}px ${fam}`;
+      return measureCtx.measureText(String(t || '')).width;
+    };
+    const badge = t => tw(t, 12, true) + 16; // .badge：12px 粗體＋左右 7px
+    const PAD = 24; // 左右各 10px＋一點餘裕
+    const w = L.cols.map(c => Math.ceil(tw(c.t, 13, true) + PAD));
+    const extra = L.cols.map(() => 0); // 後面標籤要多的寬度（待確認、逾期 N 天）
+    let projMax = 0; // 工程最長的那個一行要多寬
+    const si = L.cols.findIndex(c => c.k === 'status');
+    for (const g of L.groups) for (const r of g.rows) {
+      const od = L.kind === 'date' && g.over && si >= 0 ? OVERDUE.exec(r.c[si] || '') : null;
+      L.cols.forEach((c, i) => {
+        if (c.k === 'proj') { projMax = Math.max(projMax, Math.ceil(tw(r.c[i] || '', 14, false) + PAD)); return; }
+        const t = r.c[i] || '';
+        let x;
+        if (c.k === 'ready') x = badge(t);
+        else if (c.k === 'status') x = tw(od ? t.replace(OVERDUE, '') : t, 14, true);
+        else x = tw(t, 14, false);
+        w[i] = Math.max(w[i], Math.ceil(x + PAD));
+        if (c.k === 'order' && r.unc) extra[i] = Math.max(extra[i], Math.ceil(x + 5 + badge('待確認') + PAD) - w[i]);
+        if (c.k === 'cust' && od) extra[i] = Math.max(extra[i], Math.ceil(x + 6 + badge(`逾期 ${od[1]} 天`) + PAD) - w[i]);
+      });
+    }
+    const cap = { cust: 240, status: 240, sales: 160, spec: 340 }; // 特別長的才「…」（規格是斷行）
+    const widths = L.cols.map((c, i) => (flex.includes(c.k) ? 0 : Math.min(w[i], cap[c.k] || 420)));
+    const pi = L.cols.findIndex(c => c.k === 'proj');
+    const qi = L.cols.findIndex(c => c.k === 'spec');
+    const ci = L.cols.findIndex(c => c.k === 'cust');
+    const oi = L.cols.findIndex(c => c.k === 'order');
+    const sum = () => widths.reduce((a, b) => a + b, 0) + (ui.line ? 36 : 0);
+    let min;
+    // 位子照這個順序分：規格放一行 → 工程 200 → 逾期標籤跟在客戶後面 → 工程放到一行（最多約 330）→ 待確認標籤跟在訂單號後面；
+    // 沒分到位子的標籤排到下一行。不夠就縮規格（最窄 160，在「*」斷行），再窄就左右捲。
+    if (pi >= 0 && qi >= 0) {
+      const specW = Math.min(w[qi], cap.spec);
+      widths[qi] = 0;
+      let free = (boxW || 0) - sum() - specW - 200;
+      if (ci >= 0 && extra[ci] > 0 && free >= extra[ci]) { widths[ci] += extra[ci]; free -= extra[ci]; }
+      free -= Math.max(0, Math.min(projMax, 330) - 200); // 留給工程（放得下就一行）
+      if (oi >= 0 && extra[oi] > 0 && free >= extra[oi]) { widths[oi] += extra[oi]; free -= extra[oi]; }
+      const room = (boxW || 0) - sum() - 200; // 規格最多能拿多少（工程至少 200）
+      widths[qi] = Math.max(160, Math.min(specW, room));
+      min = sum() - widths[qi] + 160 + 160;
+    } else {
+      // 依規格：客戶分剩下的
+      let free = (boxW || 0) - sum() - Math.max(120, Math.min(w[ci] || 0, cap.cust));
+      if (oi >= 0 && extra[oi] > 0 && free >= extra[oi]) widths[oi] += extra[oi];
+      min = sum() + (ci >= 0 ? Math.max(120, Math.min(w[ci], cap.cust)) : 0);
+    }
+    const colgroup = '<colgroup>' + (ui.line ? '<col style="width:36px">' : '') + widths.map(x => (x ? `<col style="width:${x}px">` : '<col>')).join('') + '</colgroup>';
+    return { colgroup, min };
   }
   function listHTML(w) {
     const L = w.list;
@@ -89,6 +171,7 @@
     if (L.holdSum) h += `<p class="small c-a">${esc(L.holdSum)}（倉庫電腦設的）</p>`;
     if (!L.groups.length) return h + `<div class="card pad">${esc(L.empty)}</div>`;
     const many = L.groups.length > 8 && !(w.filter && w.filter.active);
+    const plan = colPlan(L, Math.max(0, (root.clientWidth || window.innerWidth - 34) - 2)); // 1.2.1 每一組同一份欄寬（卡片框線 2px）
     h += `<div class="kgroups">`;
     for (const g of L.groups) {
       const open = ui.open.has(g.key) || (!many && !ui.closed.has(g.key)) || ui.allOpen;
@@ -104,7 +187,7 @@
           h += '</div>';
         }
         if (g.rows.length) {
-          h += `<div class="ktw"><table class="krows"><thead><tr>${ui.line ? '<th class="ck"></th>' : ''}${L.cols.map(c => `<th class="${['al', 'ac', 'ar'][c.a]}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${g.rows.map(r => rowHTML(r, L.cols, L.kind)).join('')}</tbody></table></div>`;
+          h += `<div class="ktw kfixw"><table class="krows kfix" style="min-width:${plan.min}px">${plan.colgroup}<thead><tr>${ui.line ? '<th class="ck"></th>' : ''}${L.cols.map(c => `<th class="${['al', 'ac', 'ar'][c.a]}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${g.rows.map(r => rowHTML(r, L.cols, L.kind, g)).join('')}</tbody></table></div>`;
         } else if (g.all === 0) h += '<p class="small t2" style="padding:0 14px 10px">這個規格沒有未交訂單。</p>';
       }
       h += '</section>';
@@ -787,6 +870,14 @@
         }
       });
       // 注音、手寫還在選字時先不搜尋（選好字才搜）
+      // 1.2.1 電腦版：視窗變寬變窄時重排欄寬（規格、工程分到的寬度照視窗算）
+      let lastW = el.clientWidth;
+      if (window.ResizeObserver) new ResizeObserver(debounce(() => {
+        const nw = el.clientWidth;
+        if (Math.abs(nw - lastW) < 8 || GCQ.phone() || !ws || (ws.tab !== 'spec' && ws.tab !== 'cust')) { lastW = nw; return; }
+        lastW = nw;
+        if (root === el && !document.querySelector('.ctxmenu')) paint();
+      }, 150)).observe(el);
       el.addEventListener('input', e => { if (e.target.classList.contains('kq') && !e.isComposing) filterSoon(); });
       el.addEventListener('compositionend', e => { if (e.target.classList.contains('kq')) filterSoon(); });
       el.addEventListener('change', e => {

@@ -319,6 +319,19 @@ mark { background: #FFE58F; color: inherit; padding: 0 1px; border-radius: 2px; 
 .krows tr.ins td { background: #FFF7F7; }
 .krows td.ck, .krows th.ck { width: 36px; text-align: center; }
 .krows input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--pri); }
+/* 1.2.1 電腦版訂單表：固定欄寬（每一組一樣、上下對齊）；短欄一行，放不下「…」；工程最多兩行；規格在「*」斷行 */
+.krows.kfix { table-layout: fixed; }
+.krows.kfix td.nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.krows.kfix td.spw { overflow-wrap: anywhere; }
+.krows.kfix td.wrapb { overflow: hidden; }
+.krows.kfix td.wrapb .on { display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.krows .clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  text-wrap: balance; } /* 兩行時平均分（不會第二行只剩一個字）；舊瀏覽器不支援就照一般斷行 */
+.krows .badge.od { margin-left: 6px; vertical-align: 1px; }
+/* 視窗太窄、表格要左右捲時，左右邊緣出現陰影提示（捲到底就沒有） */
+.ktw.kfixw { background: linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)), linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)) 100% 0,
+  radial-gradient(farthest-side at 0 50%, rgba(27, 31, 36, .14), rgba(27, 31, 36, 0)), radial-gradient(farthest-side at 100% 50%, rgba(27, 31, 36, .14), rgba(27, 31, 36, 0)) 100% 0;
+  background-repeat: no-repeat; background-size: 36px 100%, 36px 100%, 12px 100%, 12px 100%; background-attachment: local, local, scroll, scroll; }
 textarea.memo { width: 100%; min-height: 180px; border: 1px solid var(--line3); border-radius: 6px; padding: 10px; font-size: 14px; line-height: 1.6; background: #fff; }
 .linebar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 60; display: flex; align-items: center; gap: 8px;
   background: #fff; border: 1px solid var(--line3); border-radius: 10px; padding: 8px 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); flex-wrap: wrap; max-width: calc(100vw - 24px); }
