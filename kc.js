@@ -2,6 +2,10 @@
 // 查詢網頁的「庫存分析」：預警、依規格（可接單）、依客戶／交期、缺口、變化，和倉庫工具的庫存分析分頁同一份程式算的。
 // 搜尋、篩選、勾選出貨組 LINE 訊息、複製 LINE 文字、匯出 Excel 都和網頁版一樣。
 // 1.2.0 手機（寬度 760 以下）改成卡片（下面「手機：卡片」那一段）；電腦的畫面不變。
+// 1.3.0（倉庫工具 1.15.0）：收貨人一、二——訂單詳細（電腦：表格右鍵；手機：點訂單卡片）、取貨看板、「欄位」選單（記在這台）、
+// 狀態旁的紅框（匯款後出貨）和同車／疑似重複（同一天、收貨人和備註幾乎一樣的訂單），都是引擎算好的（kcOrder、kcPickup）。
+// 收貨人、備註改過（倉庫電腦比對每次匯出的檔）：變化分頁最上面、狀態旁「改過」、訂單詳細「最近改過」（改的字標出來＋重點），
+// 還沒看過的在最上面一直留著，按「知道了」才收（記在這台裝置）。
 (() => {
   const { esc, call, xlsx, go, setParams, sheet, toast, copyLine, copyText, debounce, S } = GCQ;
   const LV = { 0: 'b-red', 1: 'b-amber', 2: 'b-blue', 3: 'b-gray', 4: 'b-purple', '-1': 'b-green', '-2': 'b-gray' };
@@ -9,6 +13,63 @@
   const RIGHT = { ok: 'c-g', short: 'c-r', zero: 'c-s', none: 'c-m' };
   const TAG = { short: 'b-red', ok: 'b-green', amber: 'b-amber' };
   let ui = null;
+  // 1.15.0（12/01）方案二：訂單抬頭的六格圖示（付款、載貨、收貨人、備註、改過、同車；倉庫工具、網頁版、查詢網頁、手機同一套）
+  const SV = (body, label) => `<svg viewBox="0 0 20 20" class="bi" role="img" aria-label="${label}">${body}</svg>`;
+  const NOTE = c => `<path d="M4 2.5h8.5l3.5 3.5v11.5H4z" fill="#fff" stroke="${c}" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8.5h6M7 11.5h6M7 14.5h4" stroke="${c}" stroke-width="1.5" stroke-linecap="round"/>`;
+  const IC = {
+    pay: {
+      red: SV('<rect x="1.5" y="5" width="17" height="10" rx="2" fill="#C8242A"/><circle cx="10" cy="10" r="2.7" fill="none" stroke="#fff" stroke-width="1.6"/>', '付款：匯款後出貨'),
+      green: SV('<rect x="1.5" y="5" width="17" height="10" rx="2" fill="#1F7A45"/><path d="M6.6 10.1l2.3 2.3 4.5-4.7" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>', '付款：已匯款'),
+      amber: SV('<rect x="2" y="5.5" width="16" height="9" rx="2" fill="#FFF4E0" stroke="#9A5B00" stroke-width="1.5"/><circle cx="10" cy="10" r="2.5" fill="none" stroke="#9A5B00" stroke-width="1.5"/>', '付款：隨貨收款')
+    },
+    truck: {
+      ok: SV('<path d="M1.5 5.5h10.5v8H1.5z" fill="#1F4E79"/><path d="M12 8h3.4l3 3.2v2.3H12z" fill="#1F4E79"/><circle cx="5.2" cy="14.6" r="2" fill="#fff" stroke="#1F4E79" stroke-width="1.5"/><circle cx="14.8" cy="14.6" r="2" fill="#fff" stroke="#1F4E79" stroke-width="1.5"/>', '載貨：有寫人或車牌'),
+      wait: SV('<path d="M1.5 5.5h10.5v8H1.5zM12 8h3.4l3 3.2v2.3H12z" fill="#FFF4E0" stroke="#9A5B00" stroke-width="1.3" stroke-dasharray="2.2 1.6" stroke-linejoin="round"/><circle cx="5.2" cy="14.6" r="1.8" fill="#fff" stroke="#9A5B00" stroke-width="1.3"/><circle cx="14.8" cy="14.6" r="1.8" fill="#fff" stroke="#9A5B00" stroke-width="1.3"/><text x="6.8" y="12" font-size="7" font-weight="700" fill="#9A5B00" text-anchor="middle" font-family="Arial, sans-serif">?</text>', '載貨：車還沒定')
+    },
+    person: {
+      1: SV('<circle cx="9" cy="6.3" r="3.1" fill="none" stroke="#5B6470" stroke-width="1.6"/><path d="M3 17c.7-3.4 3.1-5.2 6-5.2s5.3 1.8 6 5.2" fill="none" stroke="#5B6470" stroke-width="1.6" stroke-linecap="round"/>', '收貨人'),
+      2: SV('<circle cx="8" cy="6.3" r="3.1" fill="none" stroke="#5B6470" stroke-width="1.6"/><path d="M2.4 17c.7-3.4 3-5.2 5.6-5.2 1.3 0 2.5.4 3.4 1.2" fill="none" stroke="#5B6470" stroke-width="1.6" stroke-linecap="round"/><circle cx="15" cy="14.5" r="4.3" fill="#1F4E79"/><rect x="13.6" y="11.9" width="2.8" height="5.2" rx="0.8" fill="#fff"/>', '收貨人（有電話）')
+    },
+    note: { red: SV(NOTE('#C8242A'), '備註：要先確認'), amber: SV(NOTE('#9A5B00'), '備註：出貨注意'), blue: SV(NOTE('#1E5A8A'), '備註：提醒') },
+    chg: SV('<path d="M3.5 16.5l1-4.2 8.6-8.6 3.2 3.2-8.6 8.6z" fill="#FFF4E0" stroke="#9A5B00" stroke-width="1.6" stroke-linejoin="round"/><path d="M11.4 5.4l3.2 3.2" stroke="#9A5B00" stroke-width="1.6"/>', '3 天內改過'),
+    mate: {
+      blue: SV('<rect x="1.8" y="6.8" width="9" height="6.4" rx="3.2" fill="none" stroke="#1E5A8A" stroke-width="1.7"/><rect x="9.2" y="6.8" width="9" height="6.4" rx="3.2" fill="none" stroke="#1E5A8A" stroke-width="1.7"/>', '同車'),
+      amber: SV('<path d="M10 2.8l8 14.2H2z" fill="#FFF4E0" stroke="#9A5B00" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v4.2" stroke="#9A5B00" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.05" fill="#9A5B00"/>', '疑似重複')
+    }
+  };
+  const tipOf = b => (b.tip || []).map(t => t.k + '　' + t.t).join('\n');
+  // 六格固定位置（沒有的那格留空，眼睛好找）
+  function stripHTML(b) {
+    const slot = x => `<span class="slot">${x || ''}</span>`;
+    const ics = [b.pay && IC.pay[b.pay], b.truck && IC.truck[b.truck], b.person && IC.person[b.person], b.note && IC.note[b.note], b.chg && IC.chg, b.mate && IC.mate[b.mtone || 'blue']];
+    const empty = !ics.some(Boolean); // 六格都沒有（例如舊格式的檔）：框不顯示，位置留著
+    return `<span class="bstrip${empty ? ' empty' : ''}" title="${esc(tipOf(b))}">` + ics.map(slot).join('') + '</span>';
+  }
+  function chipsHTML(b) {
+    let h = '';
+    if (b.pay) h += `<span class="bchip p-${esc(b.pay)}">${esc(b.payT)}</span>`;
+    if (b.truck === 'wait') h += '<span class="bchip w">車還沒定</span>';
+    if (b.mate) h += `<span class="bchip m-${esc(b.mtone || 'blue')}">${esc(b.mate)}</span>`;
+    return h;
+  }
+  const pcHTML = r => (r.smp ? `<span class="ksmp" title="專案代號：${esc(r.pc)}（樣品列，記得備樣品）">${esc(r.pc || '樣品')}</span>` : r.pc ? `<span class="kpc" title="專案代號">${esc(r.pc)}</span>` : '');
+  // 今天、下一個上班日要出但車還沒定（收貨人二只寫「載貨-」）
+  const waitBar = w => (w.truckWait ? `<div class="kwait" role="status">${IC.truck.wait}<span>${esc(w.truckWait)}</span></div>` : '');
+  // 1.3.0 方案二：訂單抬頭（電腦的表格）
+  function headRowHTML(r, n) {
+    const hd = r.hd, b = hd.b || {};
+    let h = `<span class="ono">${esc(hd.o)}</span>`;
+    if (hd.unc) h += '<span class="badge b-amber">待確認</span>';
+    if (hd.c) h += `<b class="ocu">${esc(hd.c)}</b>`;
+    if (hd.p) h += `<span class="opr t2"${hd.pf ? ` title="${esc(hd.pf)}"` : ''}>｜${esc(hd.p)}</span>`;
+    if (b.pc) h += `<span class="kpc" title="專案代號（整張單都一樣）">${esc(b.pc)}</span>`;
+    h += stripHTML(b) + chipsHTML(b);
+    const who = [b.who ? `<b>${esc(b.who)}</b>` : '', ...(b.extra || []).map(esc)].filter(Boolean).join('　');
+    if (who) h += `<span class="owho">${who}</span>`;
+    h += `<span class="grow"></span>${hd.s ? `<span class="osa t2">業務 ${esc(hd.s)}</span>` : ''}`;
+    const ex = (hd.ex || []).map(x => `<span class="ox"><span class="t3">${esc(x.t)}</span> ${esc(x.v)}</span>`).join('');
+    return `<tr class="oh2" data-oi="${r.i}"><td colspan="${n}"><div class="ohl">${h}</div>${ex ? `<div class="oex">${ex}</div>` : ''}</td></tr>`;
+  }
 
   function safe(fn) { try { return fn(); } catch (e) { toast(e.message, { err: true }); return null; } }
   function cellHTML(c) {
@@ -69,12 +130,13 @@
   // 1.2.1 電腦版的訂單表：短欄（日期、訂單、客戶、數量、重量、業務、備妥、狀態…）一行不斷字，工程最多兩行、規格在「*」斷行；
   // 每一組用同一份欄寬（上下對齊）。交期的逾期那一組，「逾期 N 天」從狀態移到客戶旁邊的紅色標籤（狀態只剩可出／缺 N）。
   // 複製這一列照舊：客戶、狀態的 title 是原本的字。
-  const FLEX = { spec: ['cust'], cust: ['proj', 'spec'], date: ['proj', 'spec'] }; // 分剩下寬度的欄
+  const FLEX = { spec: ['cust'], cust: ['spec'], date: ['spec'] }; // 分剩下寬度的欄（1.3.0 方案二：依客戶、交期的工程在抬頭）
   const OVERDUE = /‧逾期 (\d+) 天$/;
   const spWD = t => esc(t).replace(/\*/g, '*<wbr>');
   function rowHTML(r, cols, kind, g) {
     const si = cols.findIndex(c => c.k === 'status');
-    const od = kind === 'date' && g && g.over && si >= 0 ? OVERDUE.exec(r.c[si] || '') : null;
+    // 逾期 N 天移到客戶旁邊：只有表格裡有客戶欄才這樣（1.3.0 方案二的客戶在抬頭：狀態照樣寫逾期 N 天）
+    const od = kind === 'date' && g && g.over && si >= 0 && cols.some(c => c.k === 'cust') ? OVERDUE.exec(r.c[si] || '') : null;
     const cells = cols.map((c, i) => {
       let cls = ['al', 'ac', 'ar'][c.a] || 'al';
       if (c.k === 'date' && r.past) cls += ' c-r'; else if (c.k === 'date' && r.nod) cls += ' c-m';
@@ -85,7 +147,7 @@
       let title = r.f && r.f[i] ? r.f[i] : '';
       let v = esc(text);
       if (c.k === 'proj') { v = `<div class="clamp2">${v}</div>`; title = title || text; }
-      else if (c.k === 'spec') { v = spWD(text); cls += ' spw'; }
+      else if (c.k === 'spec') { v = spWD(text) + pcHTML(r); cls += ' spw'; } // 1.3.0 這一列的專案代號、樣品
       else if (c.k === 'order' || (c.k === 'cust' && kind === 'date')) {
         cls += ' wrapb'; // 字本身不斷；後面的標籤（待確認、逾期）位子不夠時排到下一行
         v = `<span class="on">${v}</span>`;
@@ -97,11 +159,14 @@
       if (od && c.k === 'status') { v = esc(text.replace(OVERDUE, '')); title = text; }
       if (od && c.k === 'cust') v += ` <span class="badge b-red od">逾期 ${od[1]} 天</span>`;
       if (c.k === 'ready') v = `<span class="badge ${READY[r.rt] || 'b-gray'}${r.h ? ' man' : ''}">${v}</span>`; // 1.1.0 備妥（倉庫電腦設的；這裡只能看）
+      if (c.k === 'status' && kind === 'spec') v += statusTags(r); // 1.3.0 紅框、同車（1.3.0 依客戶、交期的在訂單抬頭）
+      if (XKEYS.has(c.k)) { v = `<div class="clamp2">${esc(text)}</div>`; title = text; cls = cls.replace(' nw', ''); } // 1.3.0 多顯示的欄位：最多兩行
       if (c.k === 'order' && r.unc) v += ' <span class="badge b-amber">待確認</span>';
       return `<td class="${cls}"${title ? ` title="${esc(title)}"` : ''}>${v}</td>`;
     }).join('');
     const chk = ui.line ? `<td class="ck"><input type="checkbox" data-i="${r.i}"${ui.sel.has(r.i) ? ' checked' : ''} aria-label="勾選這筆"></td>` : '';
-    return `<tr data-i="${r.i}" data-spec="${esc(r.spec)}" class="${r.ins ? 'ins' : ''}">${chk}${cells}</tr>`;
+    const hd = r.hd && kind !== 'spec' ? headRowHTML(r, cols.length + (ui.line ? 1 : 0)) : ''; // 1.3.0 方案二：一張訂單一列抬頭
+    return hd + `<tr data-i="${r.i}" data-spec="${esc(r.spec)}" class="${r.ins ? 'ins' : ''}${r.hd ? ' first' : ''}">${chk}${cells}</tr>`;
   }
   // 欄寬：短欄量每一格的字有多寬（和畫面同一個字型），取最大的；規格也量（放得下就一行，不夠才在「*」斷行），
   // 工程分剩下的寬度（最多兩行）。所有組共用同一份，上下對齊。視窗太窄時表格在框裡左右捲，不把短欄擠成兩行。
@@ -128,14 +193,14 @@
         const t = r.c[i] || '';
         let x;
         if (c.k === 'ready') x = badge(t);
-        else if (c.k === 'status') x = tw(od ? t.replace(OVERDUE, '') : t, 14, true);
+        else if (c.k === 'status') x = tw(od ? t.replace(OVERDUE, '') : t, 14, true) + (r.pay ? badge(r.pay) + 5 : 0) + (r.mate ? badge(r.mate) + 5 : 0);
         else x = tw(t, 14, false);
         w[i] = Math.max(w[i], Math.ceil(x + PAD));
         if (c.k === 'order' && r.unc) extra[i] = Math.max(extra[i], Math.ceil(x + 5 + badge('待確認') + PAD) - w[i]);
         if (c.k === 'cust' && od) extra[i] = Math.max(extra[i], Math.ceil(x + 6 + badge(`逾期 ${od[1]} 天`) + PAD) - w[i]);
       });
     }
-    const cap = { cust: 240, status: 240, sales: 160, spec: 340 }; // 特別長的才「…」（規格是斷行）
+    const cap = { cust: 240, status: 340, sales: 160, spec: 340, recv2: 220, recv1: 220, dest: 200, note: 240 }; // 特別長的才「…」（規格是斷行；多顯示的欄位兩行）
     const widths = L.cols.map((c, i) => (flex.includes(c.k) ? 0 : Math.min(w[i], cap[c.k] || 420)));
     const pi = L.cols.findIndex(c => c.k === 'proj');
     const qi = L.cols.findIndex(c => c.k === 'spec');
@@ -155,12 +220,12 @@
       const room = (boxW || 0) - sum() - 200; // 規格最多能拿多少（工程至少 200）
       widths[qi] = Math.max(160, Math.min(specW, room));
       min = sum() - widths[qi] + 160 + 160;
-    } else {
+    } else if (ci >= 0) {
       // 依規格：客戶分剩下的
       let free = (boxW || 0) - sum() - Math.max(120, Math.min(w[ci] || 0, cap.cust));
       if (oi >= 0 && extra[oi] > 0 && free >= extra[oi]) widths[oi] += extra[oi];
-      min = sum() + (ci >= 0 ? Math.max(120, Math.min(w[ci], cap.cust)) : 0);
-    }
+      min = sum() + Math.max(120, Math.min(w[ci], cap.cust));
+    } else min = sum() + 220; // 1.3.0 方案二：規格分剩下的
     const colgroup = '<colgroup>' + (ui.line ? '<col style="width:36px">' : '') + widths.map(x => (x ? `<col style="width:${x}px">` : '<col>')).join('') + '</colgroup>';
     return { colgroup, min };
   }
@@ -217,9 +282,10 @@
     const d = w.diff || {};
     if (d.err) return `<div class="card pad c-r">${esc(d.err)}</div>`;
     if (d.first) return `<div class="card pad">${esc(d.first)}</div>`;
-    let h = `<p class="small t2">${esc(d.base || '')}</p>`;
+    let h = `<p class="small t2">${esc(d.base || '')}　<button type="button" class="lnk" data-a="chglog">看變更紀錄（最近 30 天）</button></p>`;
     if (d.exclude) h += `<p class="small c-a">${esc(d.exclude)}</p>`;
-    h += '<div class="pills">' + (d.chips || []).map(c => `<span class="pill${c.kind === 'bad' ? ' c-r' : c.kind === 'good' ? ' c-g' : ''}">${esc(c.text)}</span>`).join('') + '</div>';
+    h += '<div class="pills">' + (d.chips || []).map(c => `<span class="pill${c.kind === 'bad' ? ' c-r' : c.kind === 'good' ? ' c-g' : c.kind === 'warn' ? ' c-a' : ''}">${esc(c.text)}</span>`).join('') + '</div>';
+    if ((d.ord || []).length) h += chgListH(d.ord, '收貨人、備註有改（業務改了這幾格；只差空白、標點的不算）', c => c.c + '｜' + c.o + '　' + c.f, true);
     if (d.none) return h + `<div class="card pad">${esc(d.none)}</div>`;
     for (const s of d.sections || []) {
       const open = ui.dopen.has(s.key) ? ui.dopen.get(s.key) : s.open;
@@ -357,12 +423,49 @@
     h += `<div class="mob"><div class="r1"><span class="t1">${t1}</span><span class="q">${esc(v('qty'))}</span></div>`;
     h += `<div class="r2"><span class="t2x">${t2}</span>${kg}</div>${pj}`;
     h += `<div class="r4"><span class="meta">${meta.filter(Boolean).join('<span class="sep">・</span>')}</span>` +
-      `<span class="badge ${READYM[r.rt] || 'b-gray'}${r.h ? ' man' : ''}">${esc(v('ready'))}</span><span class="stt ${tone}">${esc(status)}</span></div>`;
+      `<span class="badge ${READYM[r.rt] || 'b-gray'}${r.h ? ' man' : ''}">${esc(v('ready'))}</span><span class="stt ${tone}">${esc(status)}</span>${statusTags(r)}</div>`;
     if (open && !o.line) {
       h += '<div class="mact">' + (L.kind !== 'spec' ? '<button type="button" class="btn sm" data-act="spec">看這個規格的可接單</button>' : '') +
         '<button type="button" class="btn sm" data-act="no">複製訂單號</button><button type="button" class="btn sm" data-act="row">複製這一筆</button></div>';
     }
     return h + '</div></div>';
+  }
+  // 1.3.0 方案二：手機的訂單卡（抬頭：單號、客戶、工程、專案代號、六格圖示、標籤、載貨人；下面每一列規格）
+  function cardsB(g, L, mx, o) {
+    const runs = [];
+    for (const r of g.rows) { if (r.hd || !runs.length) runs.push([]); runs[runs.length - 1].push(r); }
+    return runs.map(run => orderCardB(run, L, g, mx, o)).join('');
+  }
+  function orderCardB(run, L, g, mx, o) {
+    const ix = L.ix || (L.ix = Object.fromEntries((L.cols || []).map((c, i) => [c.k, i])));
+    const v = (r, k) => (ix[k] != null ? r.c[ix[k]] || '' : '');
+    const r0 = run[0], hd = r0.hd || { o: '' }, b = hd.b || {};
+    const m = mx[r0.i] || {};
+    const q = (ws.filter || {}).q || '';
+    const dateH = `<span class="dt${r0.past ? ' c-r' : r0.nod ? ' c-m' : ''}">${esc(m.d || v(r0, 'date'))}</span>${dayTag(m.dd)}`;
+    let h = `<div class="mo2${run.some(r => r.ins) ? ' ins' : ''}" data-oi="${r0.i}" role="button" tabindex="0">`;
+    h += `<div class="r1"><b class="ono">${hiM(hd.o, q)}</b>${hd.c ? `<b class="ocu">${hiM(hd.c, q)}</b>` : ''}${L.kind === 'cust' || (g && g.over) ? dateH : ''}${hd.unc ? '<span class="badge b-amber">待確認</span>' : ''}</div>`;
+    // 工程：一行（簡稱）；搜尋的字只在全名裡，就寫全名（和以前的卡片一樣）；「卡片上顯示」關掉工程就不寫
+    if (showProj() && (hd.p || hd.pf || b.pc)) {
+      const qk = skey(q);
+      const full = !!(hd.pf && qk && skey(hd.pf).includes(qk) && !skey(hd.p || '').includes(qk));
+      h += `<div class="pj${full ? ' full' : ''}"><span class="pjl">工程</span>${hiM(full ? hd.pf : (hd.p || ''), q)}${b.pc ? `<span class="kpc">${esc(b.pc)}</span>` : ''}</div>`;
+    }
+    h += `<div class="mi">${stripHTML(b)}${chipsHTML(b)}</div>`;
+    const who = [b.who || '', ...(b.extra || []), hd.s ? '業務 ' + hd.s : ''].filter(Boolean).map(x => hiM(x, q)).join('<span class="sep">・</span>');
+    if (who) h += `<div class="who">${who}</div>`;
+    for (const r of run) {
+      const sel = o.line && ui.sel.has(r.i);
+      const tone = r.tone === 'short' ? 'c-r' : r.tone === 'hold' ? 'c-m' : 'c-g';
+      let st = v(r, 'status');
+      if (L.kind === 'date' && g && g.over) st = st.replace(/‧逾期 \d+ 天$/, '');
+      h += `<div class="ml${sel ? ' picked' : ''}${r.ins ? ' ins' : ''}" data-i="${r.i}" data-spec="${esc(r.spec)}">` +
+        (o.line ? `<label class="mck"><input type="checkbox" data-i="${r.i}"${sel ? ' checked' : ''} aria-label="勾選這筆"></label>` : '') +
+        `<span class="sp">${spW(v(r, 'spec'))}${pcHTML(r)}</span><span class="q">${esc(v(r, 'qty'))}</span>` +
+        (showKg() && v(r, 'weight') ? `<span class="kg">${esc(v(r, 'weight'))}</span>` : '') + `<span class="stt ${tone}">${esc(st)}</span>` +
+        `<span class="badge ${READYM[r.rt] || 'b-gray'}${r.h ? ' man' : ''}">${esc(v(r, 'ready'))}</span></div>`;
+    }
+    return h + '</div>';
   }
   // 規格卡：標題（規格）／右邊可接或缺多少；燈號、庫存和未交；用完、不足的日子
   function specCard(g, note) {
@@ -459,7 +562,7 @@
       const tags = (g.tags || []).map(t => `<span class="badge ${TAG[t.tone] || 'b-gray'}">${esc(t.text)}</span>`).join('');
       h += `<section class="mgrp${open ? ' open' : ''}" data-key="${esc(g.key)}"><button type="button" class="kgh mgh${g.over ? ' over' : ''}" aria-expanded="${open}">` +
         `<span class="arw">${open ? '▾' : '▸'}</span><span class="kt"><b>${esc(g.title)}</b>${tags}</span><span class="ks t2">${esc(g.sum)}</span></button>`;
-      if (open) h += g.rows.map(r => orderCard(r, L, g, mx, o)).join('');
+      if (open) h += cardsB(g, L, mx, o); // 1.3.0 方案二：一張訂單一張卡（抬頭＋規格）
       h += '</section>';
     }
     if (many) h += `<p class="small"><button type="button" class="lnk" data-a="openAll">${ui.allOpen ? '全部收起來' : '全部展開'}</button></p>`;
@@ -495,9 +598,10 @@
     const d = w.diff || {};
     if (d.err) return `<div class="card pad c-r">${esc(d.err)}</div>`;
     if (d.first) return `<div class="card pad">${esc(d.first)}</div>`;
-    let h = `<p class="small t2">${esc(d.base || '')}</p>`;
+    let h = `<p class="small t2">${esc(d.base || '')}　<button type="button" class="lnk" data-a="chglog">看變更紀錄（最近 30 天）</button></p>`;
     if (d.exclude) h += `<p class="small c-a">${esc(d.exclude)}</p>`;
-    h += '<div class="mchips2 wrap">' + (d.chips || []).map(c => `<span class="mpill${c.kind === 'bad' ? ' c-r' : c.kind === 'good' ? ' c-g' : ''}">${esc(c.text)}</span>`).join('') + '</div>';
+    h += '<div class="mchips2 wrap">' + (d.chips || []).map(c => `<span class="mpill${c.kind === 'bad' ? ' c-r' : c.kind === 'good' ? ' c-g' : c.kind === 'warn' ? ' c-a' : ''}">${esc(c.text)}</span>`).join('') + '</div>';
+    if ((d.ord || []).length) h += chgListH(d.ord, '收貨人、備註有改（點一筆看那張訂單）', c => c.c + '｜' + c.o + '　' + c.f, true);
     if (d.none) return h + `<div class="card pad">${esc(d.none)}</div>`;
     for (const s of d.sections || []) {
       const open = ui.dopen.has(s.key) ? ui.dopen.get(s.key) : s.open;
@@ -532,13 +636,14 @@
     const q = root.querySelector('.mk .kq');
     if (q && tools && document.activeElement === q && root.querySelector('.mk').dataset.mtab === w.tab) {
       root.querySelector('.mhead').outerHTML = mHead(w);
+      root.querySelector('.unseenbox').innerHTML = unseenBar(w) + waitBar(w);
       root.querySelector('.mtabs').outerHTML = mTabs(w);
       root.querySelector('.mtb').innerHTML = mToolBtns(w);
       root.querySelector('.mchipsbox').innerHTML = mChips(w);
       root.querySelector('.mbody').innerHTML = mBody(w);
       return;
     }
-    let h = `<div class="mk" data-mtab="${esc(w.tab)}">` + mHead(w) + mTabs(w);
+    let h = `<div class="mk" data-mtab="${esc(w.tab)}"><div class="mhrow">` + mHead(w) + `<button type="button" class="mbtn mpk" data-m="pickup">取貨看板</button></div>` + `<div class="unseenbox">${unseenBar(w)}${waitBar(w)}</div>` + mTabs(w);
     if (tools) {
       h += `<div class="mtools"><label class="msearch">${GCQ.ICO.sr}<input class="kq" type="search" placeholder="規格、客戶、工程、訂單" value="${esc((w.filter || {}).q || '')}" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋"></label><span class="mtb">${mToolBtns(w)}</span></div>`;
       h += `<div class="mchipsbox">${mChips(w)}</div>`;
@@ -631,8 +736,7 @@
       const r = g.rows.find(z => z.i === +mo.dataset.i);
       if (!r) return;
       if (a) { cardAct(a.dataset.act, r, got.L); return; }
-      if (st.open.has(r.i)) st.open.delete(r.i); else st.open.add(r.i);
-      mo.outerHTML = orderCard(r, got.L, g, got.mx, { open: st.open, line: false });
+      orderSheet(r.i, { label: '‹ 回規格明細', fn: () => openSpecM(spec) }); // 1.3.0 點卡片：訂單詳細（關掉回到規格明細）
     });
   }
   function filterNowM(patch) {
@@ -701,12 +805,36 @@
       }]);
     }
     const sk = ((ws.head || {}).skipped || []).length;
+    items.push(['取貨看板（車牌、電話找單）', () => pickupSheet('')]);
+    items.push(['變更紀錄（最近 30 天）', () => chgSheet()]);
+    if (ws.tab === 'spec' || ws.tab === 'cust') items.push([colsLabel() + '（電腦版表格多顯示的欄）', () => toast('多顯示的欄位在電腦版的表格；手機點訂單卡片就看得到收貨人、備註。')]);
     items.push(['看庫存分析的檔案' + (sk ? `（沒納入 ${sk} 筆）` : ''), headSheetM]);
     GCQ.grid.menu(rc.right - 240, rc.bottom + 6, items);
   }
   // 手機上點到的東西：先處理卡片自己的，處理了回傳 true
   function phoneClick(e) {
     const m = e.target.closest('[data-m]');
+    // 1.3.0 方案二的訂單卡：勾選出貨時點規格列打勾；其他時候點卡片打開訂單詳細
+    const ck2 = e.target.closest('.ml input[type=checkbox][data-i]');
+    if (ck2) {
+      const i = +ck2.dataset.i;
+      if (ck2.checked) ui.sel.add(i); else ui.sel.delete(i);
+      ck2.closest('.ml').classList.toggle('picked', ck2.checked);
+      lineBar();
+      return true;
+    }
+    const ml = e.target.closest('.mo2 .ml');
+    if (ml && ui.line && !e.target.closest('.mck')) {
+      const i = +ml.dataset.i;
+      if (ui.sel.has(i)) ui.sel.delete(i); else ui.sel.add(i);
+      const box = ml.querySelector('input[type=checkbox]');
+      if (box) box.checked = ui.sel.has(i);
+      ml.classList.toggle('picked', ui.sel.has(i));
+      lineBar();
+      return true;
+    }
+    const mo2 = e.target.closest('.mo2');
+    if (mo2 && !m && !e.target.closest('.mck')) { orderSheet(+mo2.dataset.oi); return true; }
     const ck = e.target.closest('.mo input[type=checkbox][data-i]');
     if (ck) { // 勾選出貨：點到勾勾
       const i = +ck.dataset.i;
@@ -735,8 +863,7 @@
         lineBar();
         return true;
       }
-      if (ui.mopen.has(i)) ui.mopen.delete(i); else ui.mopen.add(i);
-      mo.outerHTML = orderCard(f.r, ws.list, f.g, ws.mx || {}, { open: ui.mopen, line: false });
+      orderSheet(i); // 1.3.0 點卡片：訂單詳細（收貨人、出貨注意、備註、全部品項、動作）
       return true;
     }
     if (!m) return false;
@@ -745,12 +872,335 @@
       case 'filter': openFilterM(); return true;
       case 'more': moreMenuM(m); return true;
       case 'head': headSheetM(); return true;
+      case 'pickup': pickupSheet(''); return true;
+      case 'chglog': chgSheet(); return true;
       case 'unset':
         if (m.dataset.x === 'sort') apply({ op: 'sort', sort: '', desc: false });
         else filterNowM({ [m.dataset.x]: m.dataset.x === 'sales' ? '' : false });
         return true;
     }
     return false;
+  }
+
+
+  // ====================== 1.3.0 收貨人：訂單詳細、取貨看板、欄位、狀態旁的標籤 ======================
+  const XCOLS = [['recv2', '載貨聯絡人（收貨人二）'], ['recv1', '訂貨聯絡人（收貨人一）'], ['dest', '出貨地'], ['note', '其他備註']]; // 和 kc_order.go kcExtraCols 同順序
+  const XKEYS = new Set(XCOLS.map(x => x[0]));
+  const dbg = { order: null, pickup: null, unseen: '', unseenSheet: null };
+  window.__kcdbg = dbg; // 測試看的
+  function loadCols() {
+    const v = (GCQ.store.get('kc.cols') || '').split(',').filter(k => XKEYS.has(k));
+    return XCOLS.map(x => x[0]).filter(k => v.includes(k));
+  }
+  function colsLabel() { const n = loadCols().length; return n ? '欄位 +' + n : '欄位'; }
+  // 狀態後面的小標籤：紅框（匯款後出貨）、同車（藍）／疑似重複（橘）
+  function statusTags(r) {
+    let h = '';
+    if (r.pay) h += ` <span class="badge xpay">${esc(r.pay)}</span>`;
+    if (r.mate) h += ` <span class="badge ${r.mtone === 'amber' ? 'b-amber' : 'b-blue'} xmate">${esc(r.mate)}</span>`;
+    if (r.chg) h += ` <span class="badge xchg" title="${esc(r.chgF || '')}（3 天內）">${esc(r.chg)}</span>`; // 收貨人、備註 3 天內改過
+    return h;
+  }
+  // 標了重點的字（出貨注意、電話、車牌）、改過的字（del 刪掉、add 新加）；keep：只畫哪幾種
+  function segsH(segs, text, keep) {
+    if (!segs || !segs.length) return esc(text || '');
+    return segs.filter(x => !keep || keep(x.k || '')).map(x => (x.k ? `<span class="sg-${esc(x.k)}">${esc(x.t)}</span>` : esc(x.t))).join('');
+  }
+  // 收貨人、備註改過的：每一筆一格（第一行 head、重點、改之前／改之後）；open：點一筆打開那張訂單
+  function chgListH(cs, title, head, open) {
+    let h = `<div class="chgt">${esc(title)}</div><div class="chgs">`;
+    for (const c of cs) {
+      const old = c.old && c.old.trim() ? segsH(c.seg, c.old, k => k !== 'add') : '<span class="t3">（空白）</span>';
+      const neu = c.new && c.new.trim() ? segsH(c.seg, c.new, k => k !== 'del') : '<span class="t3">（空白）</span>';
+      const go = open && c.i >= 0;
+      h += `<div class="chg${go ? ' click' : ''}"${go ? ` data-a="chgOrder" data-v="${c.i}" role="button" tabindex="0"` : ''}><b>${esc(head(c))}</b>` +
+        (c.sum ? `<div class="csum">重點　${esc(c.sum)}</div>` : '') +
+        `<div class="cr"><span class="l t3">改之前</span><span class="v">${old}</span></div><div class="cr"><span class="l t3">改之後</span><span class="v">${neu}</span></div></div>`;
+    }
+    return h + '</div>';
+  }
+  // 還沒看過的（倉庫電腦這 7 天找到的改動，比這台裝置按「知道了」那時候新的），新的在前面
+  const ackKey = 'kc.chgAck';
+  function unseenList(w) {
+    const ack = +(GCQ.store.get(ackKey) || 0);
+    return ((w.unseen || {}).list || []).filter(c => c.at > ack);
+  }
+  function unseenText(u) { // 和 kc_ordchg.go unseenText 一樣
+    if (!u.length) return '';
+    let t = '收貨人、備註有改 ' + u.length + ' 處還沒看過：' + u.slice(0, 3).map(c => c.o + ' ' + c.c + ' ' + c.f).join('、');
+    if (u.length > 3) t += ' 等';
+    return t;
+  }
+  function unseenBar(w) {
+    const u = unseenList(w);
+    dbg.unseen = unseenText(u);
+    if (!u.length) return '';
+    return `<div class="unseen" role="status"><span class="ut">${esc(unseenText(u))}</span><span class="ub"><button type="button" class="btn sm" data-a="unseen">看改了什麼</button>` +
+      `<button type="button" class="btn sm" data-a="unseenAck">知道了</button></span></div>`;
+  }
+  function ackUnseen(u) {
+    const t = Math.max(0, ...u.map(c => c.at || 0));
+    if (t > +(GCQ.store.get(ackKey) || 0)) GCQ.store.set(ackKey, String(t));
+  }
+  function unseenSheet() {
+    const u = unseenList(ws);
+    if (!u.length) return;
+    const sh = GCQ.sheet({ title: '收貨人、備註改過　還沒看過的 ' + u.length + ' 處' });
+    sh.body.innerHTML = '<div class="kord">' + chgListH(u, '業務改了這幾格（新的在前面；只差空白、標點，或只是換個寫法的不算）',
+      c => c.c + '｜' + c.o + '　' + c.f + (c.when ? '　' + c.when + ' 發現' : '') + (c.i < 0 ? '（這張已經不在這次的檔裡）' : ''), true) +
+      '<p class="small t3">點一筆打開那張訂單。按「知道了」以後，有新的改動才會再出現在最上面。</p>' +
+      `<div class="btnrow"><button type="button" class="btn pri" data-o="ack">知道了，都看過了</button></div></div>`;
+    dbg.unseenSheet = u.map(c => c.o + '_' + c.f);
+    sh.body.addEventListener('keydown', e => {
+      const c = e.target.closest && e.target.closest('.chg.click');
+      if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.click(); }
+    });
+    sh.body.addEventListener('click', e => {
+      const b = e.target.closest('[data-o="ack"],[data-a="chgOrder"]');
+      if (!b) return;
+      if (b.dataset.o === 'ack') { ackUnseen(u); GCQ.closeSheet(); paint(); return; }
+      orderSheet(+b.dataset.v, { label: '‹ 回還沒看過的改動', fn: unseenSheet });
+    });
+  }
+  function colsMenu(btn) {
+    const on = new Set(loadCols());
+    const rc = btn.getBoundingClientRect();
+    const set = keys => { GCQ.store.set('kc.cols', keys.join(',')); apply({ op: 'cols', cols: keys }); };
+    const items = XCOLS.map(([k, t]) => [(on.has(k) ? '✓ ' : '　 ') + t, () => { if (on.has(k)) on.delete(k); else on.add(k); set(XCOLS.map(x => x[0]).filter(x => on.has(x))); }]);
+    items.push(null, ['全部不顯示', () => set([])]);
+    GCQ.grid.menu(rc.left, rc.bottom + 4, items);
+  }
+  const fw = s => String(s || '').replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const alnumKey = s => fw(s).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const onlyAlnumPunct = s => /^[A-Za-z0-9\- .]*$/.test(fw(s));
+  // 取貨看板的搜尋（和 kc_order.go pickupMatch 一樣）：車牌、電話後幾碼（有沒有打「-」都可以）、名字、訂單、客戶
+  function pickupMatch(p, qq) {
+    qq = String(qq || '').trim();
+    if (!qq) return true;
+    if ((p.find || '').includes(skey(qq))) return true;
+    const a = alnumKey(qq);
+    return a.length >= 2 && onlyAlnumPunct(qq) && (p.find || '').includes(a);
+  }
+  const tag = (t, c) => `<span class="badge ${{ red: 'b-red', amber: 'b-amber', blue: 'b-blue', green: 'b-green' }[c] || 'b-gray'}">${esc(t)}</span>`;
+  const telH = p => (GCQ.phone() ? `<a class="tel" href="tel:${esc(String(p).replace(/[^0-9+#]/g, ''))}">${esc(p)}</a>` : esc(p)); // 手機點電話直接打
+  function contactLine(c, def) { // 和 kc_order.go kcContact.line 一樣
+    const p = [];
+    if (c.name) p.push(c.name);
+    p.push(...(c.phones || []));
+    if (c.plate) p.push('車牌 ' + c.plate);
+    if (c.line) p.push('LINE');
+    let t = p.join(' ');
+    if (c.note) t = t ? t + '（' + c.note + '）' : c.note;
+    return (c.role || def) + '：' + (t || '（沒寫名字）');
+  }
+  function contactsH(label, def, cs, key) {
+    if (!cs || !cs.length) return `<div class="ocard empty t2">${esc(label)}：這張單沒有填</div>`;
+    return cs.map((c, n) => {
+      const sub = (c.phones || []).map(telH);
+      if (c.plate) sub.push('車牌 ' + esc(c.plate));
+      if (c.line) sub.push('可用 LINE 聯絡');
+      return `<div class="ocard"><div class="ohd t2">${esc(label)}${c.role && c.role !== def ? `<span class="orole">${esc(c.role)}</span>` : ''}</div>` +
+        `<b class="onm">${esc(c.name || c.note || '（沒寫名字）')}</b>${sub.length ? `<div class="osub">${sub.join('　')}</div>` : ''}` +
+        (c.note && c.name ? `<div class="onote2 t2">${esc(c.note)}</div>` : '') +
+        `<button type="button" class="btn sm ocp" data-o="contact" data-v="${key}:${n}">複製</button></div>`;
+    }).join('');
+  }
+  // 訂單詳細（右邊拉出來的一頁；手機整頁）：back＝{label, fn} 從取貨看板、規格明細開的，上面有「回去」
+  function orderSheet(i, back) {
+    const d = safe(() => call('kcOrder', { i }));
+    if (!d) return;
+    const sh = GCQ.sheet({ title: '訂單詳細　' + [d.order, d.cust].filter(Boolean).join('　') });
+    dbg.order = d;
+    const ship = (d.mates || []).filter(m => !m.dup).length;
+    let h = '<div class="kord">';
+    if (back) h += `<button type="button" class="lnk oback" data-o="back">${esc(back.label)}</button>`;
+    h += `<div class="oh">${esc([d.order, d.cust].filter(Boolean).join('　'))}</div>`;
+    if (d.proj) h += `<div class="t2">${esc(d.proj)}</div>`;
+    const meta = [];
+    if (d.sales) meta.push('業務 ' + d.sales);
+    meta.push('預交 ' + d.date + (d.dn ? '（' + d.dn + '）' : ''));
+    if (d.raw) meta.push('完整單號 ' + d.raw);
+    h += `<div class="ometa t2 small">${meta.map(esc).join('<span class="sep">｜</span>')}</div>`;
+    const bb = d.b || {}; // 1.3.0 抬頭的圖示、付款、車還沒定
+    h += `<div class="obadge">${stripHTML(bb)}${chipsHTML(bb)}</div>`;
+    if (bb.pay === 'red') h += `<div class="opay red">${IC.pay.red}<div><b>匯款後出貨：還沒寫「已匯款」，出貨前先確認匯款</b><div class="small t2">業務在其他備註寫「已匯款」或「日期＋匯款＋金額」後，紅框會自動解除。</div></div></div>`;
+    if (bb.pay === 'green') h += `<div class="opay green">${IC.pay.green}<div><b>${esc(bb.payT)}：可以出</b><div class="small t2">${bb.payWas ? '原本寫「匯款後出貨」，備註也寫了已匯款，紅框自動解除。' : '其他備註寫了已匯款。'}</div></div></div>`;
+    if (bb.pay === 'amber') h += `<div class="opay amber">${IC.pay.amber}<div><b>隨貨收款</b><div class="small t2">司機或客人來載的時候收款（順收款、隨貨付款、現金付款、載貨付期票），不擋出貨。</div></div></div>`;
+    if (bb.truck === 'wait') h += `<div class="opay wait">${IC.truck.wait}<div><b>車還沒定</b><div class="small t2">收貨人二只寫「${esc(((d.r2 || [])[0] || {}).raw || '載貨-')}」：業務還沒拿到車牌、司機，拿到會補上（補上會出現在最上面的「還沒看過」）。可以先問業務。</div></div></div>`;
+    if (d.pc) h += `<div class="small t2">專案代號 <span class="kpc">${esc(d.pc)}</span></div>`;
+    const tags = [];
+    if (d.orig) tags.push(tag('改過交期・原本 ' + d.orig, 'amber'));
+    if (d.unconf) tags.push(tag('含未確認訂單', 'amber'));
+    if (tags.length) h += `<div class="otags">${tags.join('')}</div>`;
+    if ((d.chg || []).length) h += chgListH(d.chg, '最近改過（7 天內，跟之前匯出的檔比）', c => c.f + (c.when ? '　' + c.when + ' 發現' : ''), false);
+    if ((d.flags || []).length) h += `<div class="olbl t3">出貨注意（其他備註、專案代號找出來的字；倉庫電腦的標籤詞庫）</div><div class="otags">${d.flags.map(f => tag(f.t, f.c)).join('')}</div>`;
+    if ((d.mates || []).length) {
+      h += `<div class="olbl t3">${ship ? '同車：同一天出貨、載貨的人一樣或收貨人和備註幾乎一樣（可能同一台車來載：一起備貨、別漏載）' : '疑似重複下單：同一天、同客戶、收貨人一樣，規格數量也都一樣（先確認，免得出兩次貨）'}</div>`;
+      h += `<div class="omates${ship ? '' : ' dup'}">` + d.mates.map(m => `<button type="button" class="omate" data-o="mate" data-v="${m.i}"><b>${esc(m.order + '　' + m.cust)}</b>` +
+        `<span class="${m.dup ? 'c-a' : 't2'}">${m.dup ? '疑似重複：規格、數量都和這張一樣，請確認是不是重複下單' : '（' + esc(m.wt || m.why) + '）'}</span>` +
+        (m.who ? `<span class="small">聯絡：${esc(m.who)}</span>` : '') + `${PSVG.chev}</button>`).join('') +
+        (ship && d.mline ? `<button type="button" class="btn sm line" data-o="mates">${GCQ.ICO.cpy}複製同車 ${ship + 1} 張（LINE）</button>` : '') + '</div>';
+    }
+    if (!d.hasRecv) h += `<div class="olbl t2">${d.noRecv ? '倉庫電腦的設定沒有上傳收貨人（設定第 ⑥ 步「雲端也放收貨人」沒勾）。' : '這份客戶訂單檔沒有收貨人資料（ERP 改版前的格式，或收貨人一、二都沒填）。'}</div>`;
+    else h += contactsH('載貨／收貨（收貨人二）', '載貨', d.r2, 'r2') + contactsH('訂貨／採購（收貨人一）', '訂貨', d.r1, 'r1');
+    const row = (l, t, segs) => `<div class="orow"><span class="l t3">${esc(l)}</span><span class="v">${segsH(segs, t)}</span></div>`;
+    if (d.dest) h += row('出貨地', d.dest);
+    h += row('其他備註', d.note || '（沒有寫）', d.noteM); // 重點標顏色：出貨注意的字、電話、車牌
+    if (d.pnote) h += row('生產備註', d.pnote, d.pnoteM);
+    h += `<div class="olbl t3">這張訂單的品項（${(d.lines || []).length} 筆，合計 ${esc(d.kg)}）</div><div class="card olines">`;
+    for (const l of d.lines || []) {
+      const st = l.ready && l.rt !== 'ok' ? l.ready + '‧' + l.st : l.st;
+      h += `<div class="oline" data-o="spec" data-v="${esc(l.spec)}" role="button" tabindex="0"><span class="sp">${spW(l.spec)}${pcHTML(l)}</span><span class="q">${esc(l.qty)}</span>` +
+        `<span class="t2 kg">${esc(l.kg)}</span><b class="${l.tone === 'short' ? 'c-r' : l.tone === 'hold' ? 'c-m' : 'c-g'}">${esc(st)}</b></div>`;
+    }
+    h += '</div><p class="small t3">點品項看那個規格的可接單。</p>';
+    if ((d.hist || []).length) { // 1.3.0 這張單的變更紀錄（資料包帶的最近 30 天）
+      h += `<div class="olbl t3">這張單的變更紀錄（最近 30 天 ${d.hist.length} 筆，新的在上面）</div><div class="card ohist">`;
+      for (const e of d.hist) {
+        const what = e.sum || (e.old || e.new ? `${e.old || '（空白）'} → ${e.new || '（空白）'}` : '');
+        h += `<div class="oev"><span class="w t2">${esc(e.when || '')}</span><span class="badge ${KCLS[e.k] || 'b-gray'}">${esc(e.k)}</span><span class="v">${e.s ? `<span class="t3">${esc(e.s)}　</span>` : ''}${esc(what)}` +
+          (e.seg && e.seg.length ? `<div class="oseg">${segsH(e.seg, '')}</div>` : '') + '</span></div>';
+      }
+      h += '</div>';
+    }
+    h += `<div class="btnrow obtns"><button type="button" class="btn" data-o="contacts"${d.contacts ? '' : ' disabled'}>${GCQ.ICO.cpy}複製聯絡人</button>` +
+      `<button type="button" class="btn line" data-o="line">${GCQ.ICO.cpy}複製這張訂單（LINE）</button><button type="button" class="btn" data-o="no">複製訂單號</button></div></div>`;
+    sh.body.innerHTML = h;
+    sh.body.addEventListener('click', async e => {
+      const b = e.target.closest('[data-o]');
+      if (!b || b.disabled) return;
+      switch (b.dataset.o) {
+        case 'back': back.fn(); return;
+        case 'contacts': if (await copyText(d.contacts)) toast('已複製聯絡人，可以貼到 LINE。'); return;
+        case 'line': copyLine(d.line, '這張訂單的出貨訊息'); return;
+        case 'mates': copyLine(d.mline, `同車 ${ship + 1} 張訂單的出貨訊息`); return;
+        case 'no': if (await copyText(d.order)) toast('已複製「' + d.order + '」。'); return;
+        case 'mate': orderSheet(+b.dataset.v, { label: '‹ 回 ' + d.order + ' ' + d.cust, fn: () => orderSheet(i, back) }); return;
+        case 'spec': GCQ.closeSheet(); apply({ op: 'gotoSpec', spec: b.dataset.v }); return;
+        case 'contact': {
+          const [key, n] = b.dataset.v.split(':');
+          const c = (d[key] || [])[+n];
+          if (!c) return;
+          const line = contactLine(c, key === 'r2' ? '載貨' : '訂貨');
+          if (await copyText([d.order, d.cust].filter(Boolean).join(' ') + '\n' + line)) toast('已複製「' + line + '」。');
+          return;
+        }
+      }
+    });
+  }
+  // 1.3.0 變更紀錄（倉庫電腦每次載入新的匯出檔比出來的變化；資料包帶最近 30 天）：搜尋、期間、種類、匯出 Excel
+  const KCLS = { 收貨人一: 'b-amber', 收貨人二: 'b-amber', 其他備註: 'b-amber', 出貨地: 'b-amber', 專案代號: 'b-amber', 交期: 'b-blue', 數量: 'b-blue', 新訂單: 'b-green', 結案: 'b-gray', 確認: 'b-green' };
+  function chgSheet(pre) {
+    const qy = Object.assign({ q: '', days: 30, kind: '' }, pre || {});
+    const sh = GCQ.sheet({ title: '變更紀錄（最近 30 天）' });
+    sh.body.innerHTML = `<div class="kord clog"><p class="small t2">倉庫電腦每次載入新的匯出檔，和上一次比出來的變化（發現的時間、改了什麼）。這裡帶最近 30 天，全部的紀錄在倉庫電腦。點一筆打開那張訂單。</p>
+      <input class="kq2" type="search" placeholder="搜尋訂單、客戶、規格、改的字（例：王師傅、TST-0223、匯款）" value="${esc(qy.q)}" autocomplete="off" aria-label="搜尋變更紀錄">
+      <div class="pills cper"></div><div class="pills ckinds"></div><div class="clist"></div>
+      <div class="btnrow"><button type="button" class="btn" data-o="xls">${GCQ.ICO.xls}匯出 Excel</button></div></div>`;
+    const paintC = v => {
+      sh.body.querySelector('.cper').innerHTML = [[1, '今天'], [7, '7 天'], [30, '30 天']].map(([dd, t]) => `<button type="button" class="pill lnkpill${qy.days === dd ? ' on' : ''}" data-o="days" data-v="${dd}">${t}</button>`).join('');
+      sh.body.querySelector('.ckinds').innerHTML = (v.kinds || []).map(k => `<button type="button" class="pill lnkpill${qy.kind === k.k ? ' on' : ''}" data-o="kind" data-v="${esc(k.k)}">${esc(k.t)} <b>${k.n}</b></button>`).join('');
+      let h = '';
+      if (!v.days.length) h = `<p class="small t2">${esc(v.empty)}</p>`;
+      for (const dd of v.days) {
+        h += `<div class="cday">${esc(dd.title)}<span class="t2">　${dd.n} 筆</span></div>`;
+        for (const e of dd.items) {
+          const what = e.k === '新訂單' || e.k === '結案' || e.k === '確認' || e.k === '數量' ? '' : (e.old || e.new ? `${e.old || '（空白）'} → ${e.new || '（空白）'}` : '');
+          h += `<div class="cit${e.i >= 0 ? ' click' : ''}"${e.i >= 0 ? ` data-o="open" data-v="${e.i}" role="button" tabindex="0"` : ''}><span class="w t2">${esc(e.when)}</span>` +
+            `<span class="o"><b>${esc(e.o + ' ' + e.c)}</b><span class="t3 small">${esc(e.pj || '')}</span></span><span class="badge ${KCLS[e.k] || 'b-gray'}">${esc(e.k)}</span>` +
+            `<span class="v">${e.s ? `<span class="t3">${esc(e.s)}　</span>` : ''}${e.sum ? `<b>${esc(e.sum)}</b>` : ''}${e.seg && e.seg.length ? `<div class="oseg">${segsH(e.seg, '')}</div>` : what ? `<div>${esc(what)}</div>` : ''}</span></div>`;
+        }
+      }
+      sh.body.querySelector('.clist').innerHTML = h;
+    };
+    const load = () => {
+      const v = safe(() => call('kcChgLog', qy));
+      if (!v) return;
+      if (v.none) { sh.body.querySelector('.clist').innerHTML = `<p class="small t2">${esc(v.none)}</p>`; return; }
+      dbg.chglog = { qy: Object.assign({}, qy), total: v.total, kinds: v.kinds };
+      paintC(v);
+    };
+    const later = debounce(load, 220);
+    sh.body.addEventListener('input', e => { if (e.target.classList.contains('kq2') && !e.isComposing) { qy.q = e.target.value; later(); } });
+    sh.body.addEventListener('click', e => {
+      const b = e.target.closest('[data-o]');
+      if (!b) return;
+      switch (b.dataset.o) {
+        case 'days': qy.days = +b.dataset.v; load(); return;
+        case 'kind': qy.kind = qy.kind === b.dataset.v ? '' : b.dataset.v; load(); return;
+        case 'open': orderSheet(+b.dataset.v, { label: '‹ 回變更紀錄', fn: () => chgSheet(qy) }); return;
+        case 'xls': xlsx({ what: 'chglog', cq: qy }); return;
+      }
+    });
+    sh.body.addEventListener('keydown', e => {
+      const b = e.target.closest && e.target.closest('.cit.click');
+      if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); }
+    });
+    load();
+  }
+  // 取貨看板：今天、逾期、下一個上班日的訂單，一張訂單一張卡（誰來載、車牌、電話）
+  function pickupSheet(q0) {
+    const p = safe(() => call('kcPickup', {}));
+    if (!p) return;
+    if (p.none) { toast(p.none, { err: true }); return; }
+    const cards = p.cards || [];
+    const sh = GCQ.sheet({ title: '今日取貨看板' });
+    const KT = { today: '今天 ' + p.today, over: '逾期未交（預交日已過）', next: '下一個上班日 ' + p.next };
+    sh.body.innerHTML = `<div class="kpick"><label class="search pks">${GCQ.ICO.sr}<input class="inp pq" type="search" placeholder="打車牌、電話後幾碼、名字或訂單" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="找車牌、電話、名字或訂單"></label>` +
+      `<p class="small t2 pkinfo"></p>${!p.hasRecv && p.noRecv ? '<p class="small c-a">倉庫電腦的設定沒有上傳收貨人：卡片上只有訂單和出貨注意。</p>' : ''}<div class="pklist"></div></div>`;
+    const inp = sh.body.querySelector('.pq');
+    inp.value = q0 || '';
+    const shown = () => cards.filter(c => pickupMatch(c, inp.value));
+    const draw = () => {
+      const qq = inp.value.trim(), list = shown();
+      dbg.pickup = { q: qq, cards: cards.length, shown: list.map(c => c.kind + ':' + c.order), today: p.today, next: p.next };
+      sh.body.querySelector('.pkinfo').textContent = qq ? `符合「${qq}」的有 ${list.length} 張（共 ${cards.length} 張）` : `今天 ${p.today}、逾期、下一個上班日 ${p.next}的訂單・${cards.length} 張；點卡片看訂單詳細`;
+      let h = list.length ? '' : `<div class="card pad t2">${qq ? '沒有符合的訂單（車牌、電話可以只打後幾碼）。' : '今天、逾期、下一個上班日都沒有要出的訂單。'}</div>`;
+      for (const kind of ['today', 'over', 'next']) {
+        const ks = list.filter(c => c.kind === kind);
+        if (!ks.length) continue;
+        h += `<div class="mhd"><b>${esc(KT[kind])}</b><span class="t2">${ks.length} 張</span></div><div class="pkgrid">`;
+        for (const c of ks) {
+          let who = c.role || '';
+          if (c.who) who += '　' + c.who; else if (c.from) who += '　（沒寫名字）';
+          const ph = (c.phones || []).map(telH).join('　');
+          let ord = [c.order, c.cust].filter(Boolean).join('　') + '・' + c.n + ' 個規格・' + c.kg;
+          let ordH = esc(ord);
+          if (c.kind !== 'today') ordH += '・<span class="nw">' + esc(c.when) + '</span>'; // 「逾期 2 天」不拆開
+          const tags = [tag(c.st, c.tone === 'short' ? 'red' : c.tone === 'hold' ? 'amber' : 'green')];
+          if (c.unconf) tags.push(tag('待確認', 'amber'));
+          const ms = c.mates || [];
+          if (ms.length) {
+            const nums = ms.slice(0, 3).map(x => x.order).join('、') + (ms.length > 3 ? ' 等 ' + ms.length + ' 張' : '');
+            tags.push(ms.some(x => x.dup) ? tag('疑似重複 ' + nums, 'amber') : tag('同車 ' + nums, 'blue'));
+          }
+          if ((c.chg || []).length) tags.push(tag(c.chg.join('、') + '改過', 'amber')); // 收貨人、備註 3 天內改過
+          for (const f of c.flags || []) tags.push(tag(f.t, f.c));
+          h += `<div class="mcard pkcard${qq ? ' hit' : ''}" role="button" tabindex="0" data-i="${c.i}" data-order="${esc(c.order)}">` +
+            (c.plate ? `<div class="pkplate">${esc(c.plate)}${c.more ? ` 等 ${c.more + 1} 台` : ''}</div>` : c.wait ? '<div class="pkplate none wait">車還沒定</div>' // 1.3.0 收貨人二只寫「載貨-」
+              : `<div class="pkplate none">${c.from === 'recv2' ? '車牌沒填' : '載貨人沒填'}</div>`) +
+            (who.trim() || ph ? `<div class="pkwho">${esc(who.trim())}${ph ? '　' + ph : ''}</div>` : '') +
+            `<div class="t2 small">${ordH}</div>${c.dest ? `<div class="pkwho small">送到：${esc(c.dest)}</div>` : ''}<div class="otags">${tags.join('')}</div></div>`;
+        }
+        h += '</div>';
+      }
+      sh.body.querySelector('.pklist').innerHTML = h;
+    };
+    draw();
+    inp.addEventListener('input', e => { if (!e.isComposing) draw(); });
+    inp.addEventListener('compositionend', draw);
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || GCQ.isComposing(e)) return;
+      const list = shown();
+      if (list.length === 1) orderSheet(list[0].i, { label: '‹ 回取貨看板', fn: () => pickupSheet(inp.value) });
+      else if (GCQ.phone()) inp.blur();
+    });
+    sh.body.addEventListener('click', e => {
+      if (e.target.closest('a.tel')) return; // 點電話：直接打，不開詳細
+      const c = e.target.closest('.pkcard');
+      if (c) orderSheet(+c.dataset.i, { label: '‹ 回取貨看板', fn: () => pickupSheet(inp.value) });
+    });
+    if (!GCQ.phone()) setTimeout(() => inp.focus(), 30);
   }
 
   // ---------- 畫面 ----------
@@ -760,7 +1210,8 @@
     const w = ws;
     GCQ.setBadge((w.tabs || []).filter(t => t.key === 'alert').map(t => +t.n || 0)[0] || 0);
     if (GCQ.phone()) { paintPhone(); lineBar(); return; }
-    let h = head(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span>`;
+    let h = head(w) + unseenBar(w) + waitBar(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span><button type="button" class="btn sm" data-a="pickup">取貨看板</button><button type="button" class="btn sm" data-a="chglog">變更紀錄</button>`;
+    if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm kcols" data-a="cols" aria-haspopup="menu">${esc(colsLabel())}</button>`;
     if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm${ui.line ? ' pri' : ' line'}" data-a="line">${ui.line ? '關閉 LINE 勾選' : '勾選出貨 → LINE'}</button>`;
     if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm" data-a="export">${GCQ.ICO.xls}匯出 Excel（${esc(w.exportWhat || '')}）</button>`;
     h += '</div><div class="kbody">';
@@ -815,6 +1266,7 @@
       ui = { open: new Set(), closed: new Set(), allOpen: false, line: false, sel: new Set(), dopen: new Map(), scrollTo: '', mopen: new Set() };
       if (!S.info.kc) { el.innerHTML = `<div class="card msgpage"><h2>沒有庫存分析</h2><p>${esc(S.info.kcNote || '')}</p></div>`; return; }
       // 網址帶的分頁、篩選、交期、規格
+      safe(() => call('kc', { op: 'cols', cols: loadCols() })); // 1.3.0 多顯示的欄位（記在這台）
       safe(() => call('kc', { op: 'group', group: params.g === 'date' ? 'date' : '' }));
       safe(() => call('kc', { op: 'filter', q: params.q || '', short: params.sh === '1', unconf: params.un === '1', sales: params.sa || '' }));
       if (params.spec) apply({ op: 'gotoSpec', spec: params.spec });
@@ -843,6 +1295,12 @@
             case 'shortCopy': copyLine(ws.short && ws.short.message, '缺口'); return;
             case 'diffCopy': copyLine(ws.diff && ws.diff.text, '變化摘要'); return;
             case 'export': xlsx({ what: 'kc' }); return;
+            case 'pickup': pickupSheet(''); return;
+            case 'chglog': chgSheet(); return; // 1.3.0 變更紀錄
+            case 'cols': colsMenu(a); return;
+            case 'chgOrder': orderSheet(+a.dataset.v); return; // 變化分頁：收貨人、備註改過的那一筆
+            case 'unseen': unseenSheet(); return;
+            case 'unseenAck': ackUnseen(unseenList(ws)); paint(); toast('知道了：之後有新的改動才會再出現。'); return;
             case 'openAll': ui.allOpen = !ui.allOpen; if (!ui.allOpen) { ui.open.clear(); } paint(); return;
             case 'line': ui.line = !ui.line; if (!ui.line) ui.sel.clear(); paint(); if (ui.line) toast('在訂單前面打勾，再按下面的「組 LINE 訊息」。'); return;
             case 'skipped': {
@@ -864,6 +1322,8 @@
         }
         const ck = e.target.closest('input[type=checkbox][data-i]');
         if (ck) { const i = +ck.dataset.i; if (ck.checked) ui.sel.add(i); else ui.sel.delete(i); lineBar(); return; }
+        const oh = e.target.closest('tr.oh2'); // 1.3.0 點訂單抬頭：訂單詳細
+        if (oh) { orderSheet(+oh.dataset.oi); return; }
         const tr = e.target.closest('tr[data-spec]');
         if (tr && !ui.line) {
           if (ws.tab === 'alert' || ws.tab === 'short' || ws.tab === 'cust') apply({ op: 'gotoSpec', spec: tr.dataset.spec });
@@ -884,6 +1344,10 @@
         if (e.target.matches('.ksh,.kun,.ksa,.kma')) filterNow();
         if (e.target.matches('.kso')) apply({ op: 'sort', sort: e.target.value, desc: false });
       });
+      el.addEventListener('keydown', e => { // 收貨人、備註改過的那一筆：Enter 打開那張訂單
+        const c = e.target.closest && e.target.closest('.chg.click');
+        if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.click(); }
+      });
       el.addEventListener('keydown', e => {
         if (!e.target.classList.contains('kq')) return;
         if (e.key === 'Escape' && e.target.value) { e.target.value = ''; filterNow(); }
@@ -894,19 +1358,34 @@
         if (!tr) return;
         e.preventDefault();
         const cells = [...tr.querySelectorAll('td:not(.ck)')].map(td => (td.getAttribute('title') || td.textContent).trim());
-        const r = findRow(+tr.dataset.i);
-        const items = [['複製這一列', async () => { if (await copyText(cells.join('\t'))) toast('已複製這一列。'); }]];
-        if (r) items.push(['複製完整訂單號', async () => { if (await copyText(r.order)) toast('已複製「' + r.order + '」。'); }]);
+        const i = +tr.dataset.i;
+        const f = findRowM(i), L = (ws && ws.list) || {};
+        // 1.3.0 方案二（依客戶、依交期）：訂單、客戶、工程、業務在抬頭，複製這一列照樣有（貼到 Excel、LINE）
+        const text = f && L.kind !== 'spec' ? rowCopyB(f.g, f.r, L) : cells.join('\t');
+        const no = f ? orderOfRow(f.g, f.r, L) : '';
+        const items = [['訂單詳細（收貨人、備註）', () => orderSheet(i)], null, ['複製這一列', async () => { if (await copyText(text)) toast('已複製這一列。'); }]];
+        if (no) items.push(['複製完整訂單號', async () => { if (await copyText(no)) toast('已複製「' + no + '」。'); }]);
         items.push(['看這個規格的可接單', () => apply({ op: 'gotoSpec', spec: tr.dataset.spec })]);
         GCQ.grid.menu(e.clientX, e.clientY, items);
       });
     }
   });
-  function findRow(i) {
-    for (const g of ((ws && ws.list) || {}).groups || []) for (const r of g.rows) if (r.i === i) {
-      const cols = ws.list.cols; const k = cols.findIndex(c => c.k === 'order');
-      return { order: k >= 0 ? r.c[k] : '' };
-    }
+  // 1.3.0 方案二：一列那張單的抬頭（同一張單的列接在有抬頭的那一列後面）
+  function headOfRow(g, r) {
+    for (let j = g.rows.indexOf(r); j >= 0; j--) if (g.rows[j].hd) return g.rows[j].hd;
     return null;
+  }
+  function orderOfRow(g, r, L) {
+    const k = (L.cols || []).findIndex(c => c.k === 'order');
+    if (k >= 0) return r.c[k] || '';
+    const hd = headOfRow(g, r);
+    return hd ? hd.o : '';
+  }
+  // 複製這一列（方案二）：訂單、客戶、工程（全名）、業務，再接表格上的每一格、專案代號
+  function rowCopyB(g, r, L) {
+    const hd = headOfRow(g, r) || {};
+    const cells = (L.cols || []).map((c, k) => (r.f && r.f[k]) || r.c[k] || '');
+    const pc = r.pc || ((hd.b || {}).pc || '');
+    return [hd.o || '', hd.c || (L.kind === 'cust' ? g.title : ''), hd.pf || hd.p || '', hd.s || '', ...cells, pc].join('\t');
   }
 })();

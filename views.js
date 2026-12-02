@@ -156,6 +156,10 @@
           b2.addEventListener('click', () => xlsx({ what: 'ledger', year: st.y }));
         } else if (key === 'stock') {
           xb.innerHTML = btn('匯出 Excel', ICO.xls, 'dl') + ' ' + btn('列印／存 PDF', ICO.prt, 'dl');
+          if (S.info && S.info.count && GCQ.cnt) { // 1.3.0 手機盤點（手機上也看得到，不放在匯出那一區）
+            xb.insertAdjacentHTML('beforebegin', btn('手機盤點', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>', 'pri cntb'));
+            el.querySelector('.cntb').addEventListener('click', () => GCQ.cnt.open(st.y));
+          }
           const [b1, b2] = xb.querySelectorAll('button');
           b1.addEventListener('click', () => xlsx({ what: 'stock', year: st.y, q: st.q, all: st.chk }));
           b2.addEventListener('click', () => { const d = safe(() => call('doc', { what: 'stock', year: st.y, q: st.q, all: st.chk })); if (d) printDoc(d); });

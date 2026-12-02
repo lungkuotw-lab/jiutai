@@ -510,3 +510,179 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
   .linebar .btn { height: 40px; }
   .lrow .ls { overflow-wrap: anywhere; }
 }
+
+/* ---------- 1.3.0（倉庫工具 1.15.0）：收貨人一、二——狀態旁的標籤、訂單詳細、取貨看板、改過、還沒看過 ---------- */
+.badge.xpay { background: #fff; color: var(--red); box-shadow: inset 0 0 0 1.4px var(--red); }   /* 匯款後出貨：紅框 */
+.badge.xmate { margin-left: 2px; }                                                                 /* 同車（藍）、疑似重複（橘） */
+.badge.xchg { background: #fff; color: var(--amber); box-shadow: inset 0 0 0 1.4px #D99A00; }     /* 收貨人、備註 3 天內改過：橘框 */
+.kcols::after { content: ""; display: inline-block; margin-left: 6px; border-style: solid; border-width: 5px 4px 0 4px;
+  border-color: currentColor transparent transparent transparent; vertical-align: 2px; }
+
+/* 訂單詳細 */
+.kord { display: flex; flex-direction: column; gap: 8px; font-size: 15px; min-width: 0; }
+.kord .oback { align-self: flex-start; font-size: 14px; }
+.kord .oh { font-size: 21px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.kord .ometa .sep { color: var(--line3); margin: 0 8px; }
+.kord .otags { display: flex; flex-wrap: wrap; gap: 6px; }
+.kord .otags .badge, .kpick .otags .badge { height: auto; min-height: 24px; padding: 2px 10px; font-size: 13.5px; white-space: normal; text-align: left; }
+.kord .olbl { margin-top: 6px; font-size: 13.5px; }
+.kord .omates { display: flex; flex-direction: column; gap: 4px; background: var(--tint); border: 1px solid #C7D7EA; border-radius: 10px; padding: 8px 10px; }
+.kord .omates.dup { background: var(--amber-t); border-color: #EFD29A; }
+.kord .omate { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; text-align: left; background: transparent; border: 0; border-radius: 6px;
+  padding: 6px 4px; font-size: 14.5px; color: var(--ink); cursor: pointer; }
+.kord .omate:hover { background: rgba(255,255,255,.6); }
+.kord .omate span { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.kord .omate svg { flex: none; color: var(--ink3); }
+.kord .omates .btn { align-self: flex-start; margin-top: 2px; }
+.kord .ocard { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 84px 10px 12px; min-width: 0; }
+.kord .ocard.empty { padding-right: 12px; }
+.kord .ocard .ohd { font-size: 13px; }
+.kord .ocard .orole { margin-left: 12px; }
+.kord .ocard .onm { display: block; font-size: 17px; margin-top: 2px; overflow-wrap: anywhere; }
+.kord .ocard .osub { margin-top: 2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kord .ocard .onote2 { margin-top: 2px; font-size: 14px; overflow-wrap: anywhere; }
+.kord .ocard .ocp { position: absolute; right: 10px; top: 10px; }
+.kord a.tel { font-weight: 700; text-decoration: none; }
+.kord .orow { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 10px; }
+.kord .orow .l { font-size: 13.5px; padding-top: 1px; }
+.kord .orow .v { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kord .olines { display: flex; flex-direction: column; overflow: hidden; }
+.kord .oline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; padding: 9px 12px;
+  border-top: 1px solid var(--line2); cursor: pointer; font-variant-numeric: tabular-nums; }
+.kord .oline:first-child { border-top: 0; }
+.kord .oline:hover { background: #F3F7FC; }
+.kord .oline .sp { min-width: 0; overflow-wrap: anywhere; }
+.kord .obtns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 重點標顏色的字（出貨注意、電話、車牌）、改過的字（刪掉劃線、新加底線） */
+.sg-red { background: var(--red-t); color: var(--red); font-weight: 700; border-radius: 3px; padding: 0 2px; }
+.sg-amber { background: var(--amber-t); color: var(--amber); font-weight: 700; border-radius: 3px; padding: 0 2px; }
+.sg-blue { background: var(--tint); color: var(--pri); font-weight: 700; border-radius: 3px; padding: 0 2px; }
+.sg-tel { color: var(--pri); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sg-plate { background: var(--line2); font-weight: 700; border-radius: 3px; padding: 0 3px; letter-spacing: .02em; }
+.sg-del { background: var(--red-t); color: var(--red); text-decoration: line-through; text-decoration-thickness: 1.5px; border-radius: 3px; }
+.sg-add { background: var(--green-t); color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; border-radius: 3px; }
+
+/* 收貨人、備註改過的（變化分頁最上面、訂單詳細最上面、還沒看過的） */
+.chgt { margin: 8px 0 4px; color: var(--amber); font-size: 14px; font-weight: 700; }
+.chgs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.chg { background: #FFFBF0; border: 1px solid #EFD29A; border-left: 4px solid #D99A00; border-radius: 10px; padding: 9px 12px; min-width: 0; }
+.chg.click { cursor: pointer; }
+.chg.click:hover, .chg.click:focus-visible { border-color: #D99A00; box-shadow: 0 2px 10px rgba(217,154,0,.18); outline: none; }
+.chg > b { display: block; margin-bottom: 3px; overflow-wrap: anywhere; }
+.chg .csum { font-weight: 700; margin-bottom: 3px; overflow-wrap: anywhere; }
+.chg .cr { display: grid; grid-template-columns: 3.6em minmax(0, 1fr); gap: 8px; margin: 2px 0; }
+.chg .cr .l { font-size: 13px; padding-top: 1px; }
+.chg .cr .v { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 還沒看過的改動：最上面一條，按「知道了」才收 */
+.unseen { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; background: var(--amber-t); border: 1px solid #E0A63B; border-left: 6px solid #D99A00;
+  border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; color: var(--amber); font-weight: 700; }
+.unseen .ut { flex: 1 1 18em; min-width: 0; overflow-wrap: anywhere; }
+.unseen .ub { display: flex; gap: 8px; flex-wrap: wrap; }
+.unseen .btn { border-color: var(--amber); color: var(--amber); background: #fff; font-weight: 700; }
+.unseenbox:empty { display: none; }
+.unseenbox .unseen { margin: 8px 0; }
+
+/* 取貨看板 */
+.kpick { display: flex; flex-direction: column; gap: 8px; }
+.kpick .pks { max-width: none; }
+.kpick .nw { white-space: nowrap; }
+.kpick .pks .inp { height: 50px; font-size: 20px; font-weight: 700; }
+.kpick .pkinfo { margin: 0; }
+.kpick .pkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 10px; }
+.kpick .pkcard { gap: 3px; }
+.kpick .pkcard.hit { border-color: var(--pri); }
+.kpick .pkplate { font-size: 24px; font-weight: 700; letter-spacing: .02em; line-height: 1.25; overflow-wrap: anywhere; }
+.kpick .pkplate.none { font-size: 16px; color: var(--muted); }
+.kpick .pkplate.wait { color: #8A5A00; }
+.kpick .pkwho { font-size: 15px; overflow-wrap: anywhere; }
+.kpick a.tel { font-weight: 700; text-decoration: none; }
+.kpick .otags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.mhrow { display: flex; align-items: center; gap: 8px; }
+.mhrow > :first-child { flex: 1; min-width: 0; }
+.mhrow .mpk { flex: none; }
+.pills .pill.c-a, .mpill.c-a { background: var(--amber-t); border-color: #E0A63B; color: var(--amber); font-weight: 700; } /* 變化：收貨人、備註有改 */
+
+/* ---------- 1.3.0（倉庫工具 1.15.0、12/01 補充）方案二：訂單抬頭＋規格列、六格圖示、專案代號、付款、車還沒定、變更紀錄 ---------- */
+.bi { width: 18px; height: 18px; display: block; }
+.bstrip { display: inline-flex; gap: 3px; align-items: center; padding: 2px 5px; border: 1px solid var(--line); border-radius: 6px; background: #fff; vertical-align: middle; }
+.bstrip .slot { width: 18px; height: 18px; display: inline-flex; }
+.bstrip.empty { visibility: hidden; } /* 六格都沒有：框不顯示，位置留著 */
+.mi .bstrip.empty { display: none; } /* 手機的訂單卡：不留空白 */
+.bchip { display: inline-block; border-radius: 999px; padding: 0 8px; font-size: 12.5px; font-weight: 700; line-height: 20px; white-space: nowrap; }
+.bchip.p-red { background: #fff; color: var(--red); box-shadow: inset 0 0 0 1.4px var(--red); }
+.bchip.p-green { background: #fff; color: var(--green); box-shadow: inset 0 0 0 1.4px var(--green); }
+.bchip.p-amber { background: #fff; color: var(--amber); box-shadow: inset 0 0 0 1.4px #D99A00; }
+.bchip.w { background: var(--amber-t); color: var(--amber); }
+.bchip.m-blue { background: var(--blue-t); color: var(--blue); } .bchip.m-amber { background: var(--amber-t); color: var(--amber); }
+.kpc { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--line3); border-radius: 4px; color: var(--ink2); font-size: 12px; line-height: 18px; font-weight: 400; white-space: nowrap; vertical-align: 1px; }
+.ksmp { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--amber-t); color: var(--amber); box-shadow: inset 0 0 0 1px #E0A63B; font-size: 12px; font-weight: 700; line-height: 18px; white-space: nowrap; vertical-align: 1px; }
+.krows tr.oh2 td { background: #FBFCFD; border-top: 1px solid var(--line); padding: 8px 10px 4px; cursor: pointer; }
+.krows tr.oh2:hover td { background: var(--tint); }
+.krows tr.first td { border-top: 0; }
+.krows .ohl { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 14.5px; }
+.krows .ohl .ono { font-weight: 700; }
+.krows .ohl .ocu { font-weight: 700; }
+.krows .ohl .owho { font-size: 13.5px; color: #3F4752; }
+.krows .ohl .owho b { color: var(--pri); }
+.krows .ohl .grow { flex: 1; }
+.krows .oex { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 3px; font-size: 13.5px; color: #3F4752; }
+.kwait { display: flex; align-items: center; gap: 8px; color: var(--amber); font-weight: 700; margin: 6px 0; font-size: 14.5px; }
+.kwait .bi { width: 20px; height: 20px; flex: none; }
+.mo2 { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; cursor: pointer; }
+.mo2.ins { border-left: 4px solid var(--red); }
+.mo2 .r1 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 15.5px; }
+.mo2 .r1 .dt { font-size: 14px; }
+.mo2 .pj { font-size: 13.5px; color: var(--ink2); margin-top: 2px; overflow-wrap: anywhere; }
+.mo2 .pj .pjl { color: var(--muted); margin-right: 6px; }
+.mo2 .mi { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; }
+.mo2 .who { font-size: 13.5px; color: #3F4752; margin-top: 4px; overflow-wrap: anywhere; }
+.mo2 .who .sep { color: var(--muted); margin: 0 3px; }
+.mo2 .ml { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; border-top: 1px solid var(--line2); margin-top: 7px; padding-top: 6px; font-size: 14px; }
+.mo2 .ml .sp { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.mo2 .ml .q { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mo2 .ml .stt { font-weight: 700; white-space: nowrap; }
+.mo2 .ml .kg { color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mo2 .ml.picked { background: var(--tint); border-radius: 6px; }
+.mo2 .ml .mck input { width: 24px; height: 24px; accent-color: var(--pri); margin: 0; }
+.sg-green { background: var(--green-t); color: var(--green); font-weight: 700; border-radius: 3px; padding: 0 2px; }
+.sg-off { color: var(--muted); text-decoration: line-through; }
+.kord .obadge { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.kord .opay { display: flex; align-items: center; gap: 10px; border-radius: 10px; padding: 8px 12px; margin-top: 8px; }
+.kord .opay .bi { width: 26px; height: 26px; flex: none; }
+.kord .opay.red { background: var(--red-t); border: 1px solid #F2B8B5; } .kord .opay.red b { color: var(--red); }
+.kord .opay.green { background: var(--green-t); border: 1px solid #9FD3B5; } .kord .opay.green b { color: var(--green); }
+.kord .opay.amber, .kord .opay.wait { background: #FFFBF0; border: 1px dashed #E0A63B; } .kord .opay.amber b, .kord .opay.wait b { color: var(--amber); }
+.kord .ohist { padding: 2px 12px; }
+.kord .oev { display: grid; grid-template-columns: 92px auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line2); font-size: 13.5px; }
+.kord .oev:first-child { border-top: 0; }
+.kord .oseg { color: #3F4752; margin-top: 2px; overflow-wrap: anywhere; }
+.clog .kq2 { width: 100%; height: 40px; border: 1px solid var(--line3); border-radius: var(--r); padding: 0 12px; margin: 6px 0; }
+.clog .pills { margin: 4px 0; }
+.clog .lnkpill.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+.clog .cday { padding: 6px 10px; background: #EEF2F7; font-weight: 700; border-radius: 6px; margin-top: 8px; }
+.clog .cit { display: grid; grid-template-columns: 46px minmax(0, 11em) auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px 10px; border-bottom: 1px solid var(--line2); font-size: 14px; }
+.clog .cit.click { cursor: pointer; } .clog .cit.click:hover { background: var(--tint); }
+.clog .cit .o b { display: block; }
+@media (max-width: 760px) { .clog .cit { grid-template-columns: 42px minmax(0, 1fr); } .clog .cit .badge, .clog .cit .v { grid-column: 2; } .kord .oev { grid-template-columns: 78px minmax(0, 1fr); } .kord .oev .v { grid-column: 1 / -1; } }
+
+/* 1.3.0 手機盤點（倉庫工具 1.15.0）：「庫存」分頁點貨，送出後倉庫電腦確認才寫進盤點 */
+.cntw { padding-bottom: 8px; }
+.cnt-r { background: #fff; border: 1px solid var(--line); border-left: 4px solid transparent; border-radius: var(--r); padding: 10px 12px; margin: 8px 0; }
+.cnt-r.done { border-left-color: var(--blue); }
+.cnt-h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; overflow-wrap: anywhere; }
+.cnt-h .grow { flex: 1; }
+.cnt-in { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+.cin { flex: 1 1 auto; height: 44px; font-size: 18px; }
+.cres { flex: 0 0 10em; font-weight: 700; font-size: 14px; line-height: 1.35; }
+.cnote { width: 100%; margin-top: 8px; }
+.cntw .lnk { border: 0; background: none; color: var(--blue); padding: 4px 0; cursor: pointer; font-weight: 600; }
+.cntbar { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--line3); border-radius: var(--r);
+  padding: 8px 10px 8px 14px; margin-top: 12px; box-shadow: 0 -4px 14px rgba(20,30,50,.10); }
+.cntbar .cn { flex: 1; font-weight: 700; }
+.cntq { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--amber-t); color: var(--amber); border-radius: var(--r); padding: 8px 12px; margin: 8px 0; font-weight: 600; }
+.cntq span { flex: 1 1 260px; }
+.cntcode { padding: 12px 14px; margin: 8px 0; }
+.cntcode .btnrow { flex-wrap: wrap; }
+.pill.red { color: var(--red); }
