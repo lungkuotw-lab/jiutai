@@ -258,7 +258,9 @@
       const info = S.info || {};
       const snapAt = S.snap && S.snap.at ? S.snap.at : '';
       const meta = [`資料時間：${esc(info.at)}（${esc(info.pc || '')} 整理）`, snapAt ? `倉庫電腦最後一次連線：${esc(snapAt)}` : '', `今天：${esc(info.todayText || '')}`,
-        `版本：查詢網頁 ${esc(info.ver || '')}${info.app ? '・資料來自 ' + esc(info.app) : ''}`] // 1.1.0 看得到兩邊的版本
+        `版本：查詢網頁 ${esc(GCQ.VER)}${info.ver && info.ver !== GCQ.VER ? '（引擎 ' + esc(info.ver) + '）' : ''}${info.app ? '・資料來自 ' + esc(info.app) : ''}`, // 1.1.0 看得到兩邊的版本
+        // 1.4.1 這次打開花了多久（程式、資料、整理各幾秒）；慢的時候按「複製詳細資料」傳給倉庫
+        GCQ.bootSum() ? `<span class="t3">${esc(GCQ.bootSum())}</span> <button type="button" class="lnk" data-act="bootcopy">複製詳細資料</button>` : '']
         .concat((info.kcFiles || []).map(f => '庫存分析的檔：' + esc(f))).concat(info.kcNote ? ['庫存分析：' + esc(info.kcNote)] : [])
         .concat((info.errs || []).map(e => `<span class="c-a">${esc(e)}</span>`)).filter(Boolean);
       el.innerHTML = `<div class="home"><div>${k}
@@ -277,6 +279,7 @@
           <button type="button" class="row" data-nav="iv"><span>二聯式發票試算</span><span class="t2">›</span></button>
         </div></section></aside></div>`;
       el.addEventListener('click', e => {
+        if (e.target.closest('[data-act="bootcopy"]')) { GCQ.copyText(GCQ.bootDetail()).then(() => GCQ.toast('已複製詳細資料，可以貼到 LINE 給倉庫。')); return; }
         const s = e.target.closest('[data-ship]'); if (s) { openShip(+s.dataset.y, +s.dataset.ship); return; }
         const i = e.target.closest('[data-in]'); if (i) { openIn(years()[0].year, +i.dataset.in); return; }
         const n = e.target.closest('[data-nav]');

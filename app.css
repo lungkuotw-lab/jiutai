@@ -62,6 +62,11 @@ a { color: var(--pri); }
 main { padding: var(--gut); max-width: 1480px; margin: 0 auto;
   padding-left: max(var(--gut), env(safe-area-inset-left)); padding-right: max(var(--gut), env(safe-area-inset-right)); }
 .boot { text-align: center; padding: 80px 16px; color: var(--ink2); }
+.boot .bstep { margin: 8px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; } /* 1.4.1 正在做哪一步、已經幾秒 */
+.boot .bhelp { max-width: 540px; margin: 18px auto 0; padding: 14px 16px; text-align: left; }
+.boot .bhelp p { margin: 6px 0; font-size: 14px; }
+.boot .bhelp b { color: var(--ink); }
+.boot .bbtn { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .spin { width: 34px; height: 34px; border: 3px solid var(--line); border-top-color: var(--pri); border-radius: 50%; margin: 0 auto 12px;
   animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

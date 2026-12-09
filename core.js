@@ -2,7 +2,8 @@
 // 高成倉查詢網頁：共用的部分（讀連結、從 Apps Script 拿資料包、載入引擎、分頁切換、提示、複製、選單、明細視窗、下載、列印）。
 // 畫面上的表格、合計、搜尋、匯出檔都是引擎（engine.wasm，和倉庫工具同一份程式）算的，這裡只負責畫出來。
 const GCQ = (() => {
-  const VER = '1.4.0';
+  const VER = '1.4.1';
+  const ENGINE = '1.4.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.4.1 只改網頁，引擎沒換
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NAV = [
@@ -19,7 +20,7 @@ const GCQ = (() => {
   const svg = (k, n) => `<svg width="${n || 22}" height="${n || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ''}</svg>`;
 
   const S = { u: '', s: '', base: '', info: null, meta: null, snap: null, hash: '', loaded: false, view: '', params: {}, views: {},
-    engine: null, nowFix: '', badge: 0, lastCheck: 0, fail: '' };
+    engine: null, nowFix: '', badge: 0, lastCheck: 0, fail: '', updating: false };
 
   // ---------- 小工具 ----------
   const store = {
@@ -27,6 +28,126 @@ const GCQ = (() => {
     set(k, v) { try { localStorage.setItem('gcq.' + k, v); return true; } catch (e) { return false; } },
     del(k) { try { localStorage.removeItem('gcq.' + k); } catch (e) {} }
   };
+  // ---------- 1.4.1 打開時一步一步記下來 ----------
+  // 等的時候畫面寫正在做哪一步、已經幾秒、下載了多少（不再寫「大約 5～10 秒」）；打開以後總覽寫這次花了幾秒（可以複製詳細資料）。
+  // gcq.boot 記在這台瀏覽器：上次整理「這台存的資料」時畫面就卡死（沒有走完），這次自動略過那份暫存。
+  const BOOT = { on: true, t0: Date.now(), k: 'init', eng: '準備查詢程式', data: '', work: '', dl: null, pk: null, log: [], errs: [], last: null, timer: 0,
+    m: {}, from: { eng: '', data: '' }, size: { eng: 0, pack: 0 }, sum: '' };
+  try { BOOT.last = JSON.parse(store.get('boot') || 'null'); } catch (e) { BOOT.last = null; }
+  window.addEventListener('error', e => { BOOT.errs.push(((e && e.message) || 'error') + (e && e.filename ? '（' + String(e.filename).split('/').pop().split('?')[0] + ':' + e.lineno + '）' : '')); });
+  window.addEventListener('unhandledrejection', e => { const r = e && e.reason; BOOT.errs.push('promise：' + ((r && r.message) || String(r))); });
+  const bootSec = () => Math.round((Date.now() - BOOT.t0) / 1000);
+  const mb = n => (n / 1048576).toFixed(n < 1048576 ? 2 : 1);
+  const mark = k => { if (!BOOT.m[k]) BOOT.m[k] = Date.now(); };
+  function bootText() {
+    let eng = BOOT.eng, data = BOOT.data;
+    if (BOOT.dl && eng.startsWith('下載')) eng += ' ' + mb(BOOT.dl[0]) + (BOOT.dl[1] ? '／' + mb(BOOT.dl[1]) : '') + ' MB';
+    if (BOOT.pk != null && data.startsWith('跟 Google 拿資料')) data += ' ' + mb(BOOT.pk) + ' MB';
+    return [eng, data, BOOT.work].filter(Boolean).join('・') || '準備中';
+  }
+  function bootStep(k, part, text) {
+    if (!BOOT.on) return;
+    BOOT.k = k; BOOT[part] = text;
+    BOOT.log.push(k + ' ' + ((Date.now() - BOOT.t0) / 1000).toFixed(1) + 's');
+    store.set('boot', JSON.stringify({ k, text: bootText(), t: Date.now(), v: VER }));
+    paintBoot();
+  }
+  const secs = (a, b) => (a && b ? Math.max(0, (b - a) / 1000) : 0);
+  function bootEnd(ok) {
+    if (!BOOT.on) return;
+    BOOT.on = false;
+    if (BOOT.timer) clearInterval(BOOT.timer);
+    BOOT.timer = 0;
+    store.del('boot');
+    const m = BOOT.m, shown = m.shown || Date.now();
+    const f1 = x => x.toFixed(x < 10 ? 1 : 0);
+    const parts = ['程式 ' + f1(secs(BOOT.t0, m.engReady)) + ' 秒' + (BOOT.from.eng ? '（' + BOOT.from.eng + '）' : '')];
+    if (m.dataStart) parts.push('資料 ' + f1(secs(m.dataStart, m.dataDone || shown)) + ' 秒' + (BOOT.from.data ? '（' + BOOT.from.data + '）' : ''));
+    if (m.workStart) parts.push('整理 ' + f1(secs(m.workStart, m.workDone || shown)) + ' 秒');
+    BOOT.sum = ok ? '這次打開 ' + f1(secs(BOOT.t0, shown)) + ' 秒：' + parts.join('・') : '';
+  }
+  function bootDetail() {
+    const m = BOOT.m, at = k => (m[k] ? ((m[k] - BOOT.t0) / 1000).toFixed(1) + 's' : '—');
+    return ['高成倉查詢網頁 ' + VER + '（引擎 ' + ENGINE + '）', '網址：' + location.origin + location.pathname, '瀏覽器：' + navigator.userAgent,
+      BOOT.on ? '現在：' + bootText() + '（' + bootSec() + ' 秒）' : (BOOT.sum || '沒有打開完成'),
+      '時間點：程式開始下載 ' + at('engStart') + '、程式下載好 ' + at('engDl') + '、程式好了 ' + at('engReady') + '、開始拿資料 ' + at('dataStart') +
+        '、資料拿到 ' + at('dataDone') + '、開始整理 ' + at('workStart') + '、整理好 ' + at('workDone') + '、畫面出來 ' + at('shown'),
+      '程式：' + (BOOT.from.eng || '—') + (BOOT.size.eng ? '（' + mb(BOOT.size.eng) + ' MB）' : '') + '；資料：' + (BOOT.from.data || '—') +
+        (BOOT.size.pack ? '（' + mb(BOOT.size.pack) + ' MB）' : ''),
+      '步驟：' + BOOT.log.join('、'),
+      BOOT.last ? '上次打開時停在：' + BOOT.last.text + '（' + new Date(BOOT.last.t).toLocaleString('zh-TW') + '）' : '',
+      BOOT.errs.length ? '錯誤：' + BOOT.errs.slice(-6).join('｜') : '錯誤：沒有'].filter(Boolean).join('\n');
+  }
+  async function clearLocal() {
+    try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('gcq.pack.') || k === 'gcq.boot')) localStorage.removeItem(k); } } catch (e) { /* 不能清 */ }
+    const ks = await idb.keys();
+    for (const k of ks || []) await idb.del(k);
+  }
+  function paintBoot() {
+    const box = document.querySelector('#main .boot');
+    if (!box || !BOOT.on) return;
+    let st = box.querySelector('.bstep');
+    if (!st) { st = document.createElement('p'); st.className = 'bstep'; box.appendChild(st); }
+    st.textContent = bootText() + '（已經 ' + bootSec() + ' 秒）';
+    let h = box.querySelector('.bhelp');
+    if (!h && bootSec() >= 30) {
+      h = document.createElement('div');
+      h.className = 'bhelp card';
+      h.innerHTML = '<p><b>比平常久</b>：現在在「<span class="bwhere"></span>」。</p>' +
+        '<p>下載的數字有在增加就是網路比較慢，可以再等一下；數字停住不動，先按「重新整理」，還是一樣再按「清除這台的暫存再試」（只清這個瀏覽器存的查詢程式和資料，倉庫的資料不會動）。也可以按「複製詳細資料」用 LINE 傳給倉庫。</p>' +
+        '<p class="bbtn"><button type="button" class="btn pri" data-b="reload">重新整理</button><button type="button" class="btn" data-b="clear">清除這台的暫存再試</button><button type="button" class="btn" data-b="copy">複製詳細資料</button></p>';
+      h.addEventListener('click', e => {
+        const b = e.target.closest('[data-b]');
+        if (!b) return;
+        if (b.dataset.b === 'reload') location.reload();
+        else if (b.dataset.b === 'clear') clearLocal().then(() => location.reload());
+        else copyText(bootDetail()).then(() => toast('已複製詳細資料，可以貼到 LINE 給倉庫。'));
+      });
+      box.appendChild(h);
+    }
+    if (h) h.querySelector('.bwhere').textContent = bootText();
+  }
+
+  // ---------- 1.4.1 這台瀏覽器的大暫存（IndexedDB）：查詢程式、資料包放這裡（localStorage 只有大約 5 MB，資料包大了就存不進去，每次都要重新下載） ----------
+  const idb = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      let rq;
+      try { rq = indexedDB.open('gcq', 1); } catch (e) { rej(e); return; }
+      const t = setTimeout(() => rej(new Error('idb timeout')), 3000);
+      rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) { /* 已經有 */ } };
+      rq.onsuccess = () => { clearTimeout(t); res(rq.result); };
+      rq.onerror = () => { clearTimeout(t); rej(rq.error || new Error('idb')); };
+      rq.onblocked = () => { clearTimeout(t); rej(new Error('idb blocked')); };
+    }).catch(e => { BOOT.errs.push('暫存（IndexedDB）不能用：' + e.message); throw e; }));
+    function op(mode, fn) {
+      return open().then(db => new Promise((res, rej) => {
+        const tx = db.transaction('kv', mode), st = tx.objectStore('kv');
+        let out;
+        const rq = fn(st);
+        if (rq) rq.onsuccess = () => { out = rq.result; };
+        tx.oncomplete = () => res(out);
+        tx.onerror = tx.onabort = () => rej(tx.error || new Error('idb'));
+      }));
+    }
+    return {
+      get: k => op('readonly', st => st.get(k)).catch(() => undefined),
+      set: (k, v) => op('readwrite', st => st.put(v, k)).then(() => true, () => false),
+      del: k => op('readwrite', st => st.delete(k)).then(() => true, () => false),
+      keys: () => op('readonly', st => st.getAllKeys()).catch(() => [])
+    };
+  })();
+  async function cacheGet() {
+    let c = await idb.get('pack-' + S.u);
+    if (!c || !(c.data || c.json)) { try { c = JSON.parse(store.get('pack.' + S.u) || 'null'); } catch (e) { c = null; } }
+    // data＝壓縮過的（要瀏覽器會解壓縮才能用）；json＝沒壓縮的（1.4.1 不會解壓縮的舊瀏覽器也存一份）
+    return c && ((c.data && canGunzip()) || c.json) ? c : null;
+  }
+  async function cacheSet(c) {
+    if (await idb.set('pack-' + S.u, c)) { store.del('pack.' + S.u); return; } // 舊的 localStorage 那份不用了
+    store.set('pack.' + S.u, JSON.stringify(c));
+  }
+
   function toast(text, o) {
     o = o || {};
     const box = $('#toast');
@@ -133,12 +254,38 @@ const GCQ = (() => {
   }
   async function apiGet(params) {
     const url = S.base + '?' + new URLSearchParams(params).toString();
+    const big = params.api === 'pack';
     let text = null;
+    // 1.4.1 Google 45 秒都沒有送東西過來才算逾時（畫面寫「連不上 Google」，可以重新整理）；資料包有在收就一直等，邊收邊寫收到多少
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    let to = 0;
+    const arm = () => { if (ctl) { clearTimeout(to); to = setTimeout(() => ctl.abort(), window.__gcqStallMs || 45000); } }; // __gcqStallMs：測試用
+    arm();
     try {
-      const r = await fetch(url, { credentials: 'omit', redirect: 'follow', cache: 'no-store' });
-      text = await r.text();
+      const r = await fetch(url, { credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+      if (big && r.body && r.body.getReader && typeof TextDecoder === 'function') {
+        const rd = r.body.getReader(), parts = [];
+        let n = 0;
+        BOOT.pk = 0;
+        for (;;) {
+          const { done, value } = await rd.read();
+          if (done) break;
+          parts.push(value);
+          n += value.byteLength;
+          BOOT.pk = n;
+          arm();
+        }
+        const all = new Uint8Array(n);
+        let o = 0;
+        for (const x of parts) { all.set(x, o); o += x.byteLength; }
+        text = new TextDecoder().decode(all);
+        BOOT.size.pack = n;
+      } else text = await r.text();
     } catch (e) {
+      if (ctl && ctl.signal.aborted) throw new Error('timeout');
       text = null; // 瀏覽器不讓讀（CORS）或沒有網路：改用 JSONP
+    } finally {
+      clearTimeout(to);
     }
     if (text != null) {
       const t = text.trim();
@@ -147,6 +294,7 @@ const GCQ = (() => {
       if (/<html|<!doctype/i.test(t)) throw new Error('oldscript');
       throw new Error('bad');
     }
+    if (big) BOOT.from.data = 'JSONP';
     return jsonp(params);
   }
   async function gunzipB64(b64) {
@@ -158,37 +306,88 @@ const GCQ = (() => {
   }
   const canGunzip = () => typeof DecompressionStream === 'function';
   async function fetchPack() {
-    const r = await apiGet(canGunzip() ? { api: 'pack', s: S.s } : { api: 'pack', s: S.s, raw: '1' });
+    mark('dataStart');
+    bootStep('fetch', 'data', '跟 Google 拿資料');
+    let r;
+    try {
+      r = await apiGet(canGunzip() ? { api: 'pack', s: S.s } : { api: 'pack', s: S.s, raw: '1' });
+    } catch (e) { bootStep('fetchfail', 'data', ''); throw e; }
+    mark('dataDone');
+    if (!BOOT.from.data) BOOT.from.data = 'Google';
+    bootStep('fetched', 'data', '');
     if (!r.ok) throw new Error(r.err || 'bad');
     S.snap = r.snap || null;
     if (r.none) return { none: true };
     const json = r.json || await gunzipB64(r.data);
-    if (r.data) store.set('pack.' + S.u, JSON.stringify({ meta: r.meta, snap: r.snap, data: r.data, t: Date.now() }));
+    if (r.data) await cacheSet({ meta: r.meta, snap: r.snap, data: r.data, t: Date.now() });
+    else if (r.json) await cacheSet({ meta: r.meta, snap: r.snap, json: r.json, t: Date.now() }); // 1.4.1 舊瀏覽器也存
     return { meta: r.meta, json };
   }
 
   // ---------- 引擎 ----------
+  // 1.4.1 下載過的查詢程式存在這台（IndexedDB，照引擎版本），下次打開直接用、不用再下載 2 MB；存的那份壞了就刪掉重新下載
+  async function downloadEngine() {
+    const counted = r => {
+      BOOT.dl = [0, +(r.headers.get('content-length') || 0)];
+      if (typeof TransformStream !== 'function' || !r.body) return r.body;
+      return r.body.pipeThrough(new TransformStream({ transform(ch, c) { BOOT.dl[0] += ch.byteLength; c.enqueue(ch); } }));
+    };
+    bootStep('engine', 'eng', '下載查詢程式');
+    let buf = null;
+    if (canGunzip()) {
+      try {
+        const r = await fetch('engine.wasm.gz?v=' + ENGINE);
+        if (!r.ok) throw new Error('http ' + r.status);
+        buf = await new Response(counted(r).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+        BOOT.size.eng = BOOT.dl[0];
+      } catch (e) { buf = null; BOOT.errs.push('engine.wasm.gz：' + e.message); }
+    }
+    if (!buf) {
+      const r = await fetch('engine.wasm?v=' + ENGINE);
+      if (!r.ok) throw new Error('engine ' + r.status);
+      buf = await new Response(counted(r)).arrayBuffer();
+      BOOT.size.eng = BOOT.dl[0];
+    }
+    mark('engDl');
+    return buf;
+  }
+  async function runEngine(buf) {
+    const go = new Go();
+    const ready = new Promise(res => { window.gcqReady = res; });
+    bootStep('start', 'eng', '啟動查詢程式');
+    const res = await WebAssembly.instantiate(buf, go.importObject);
+    // 1.4.1 程式在準備好之前就結束（當掉）：不要一直等，直接說
+    let up = false;
+    const dead = Promise.resolve(go.run(res.instance)).then(() => { if (!up) throw new Error('程式啟動到一半就結束了'); },
+      e => { if (!up) throw e; });
+    await Promise.race([ready.then(() => { up = true; }), dead]);
+  }
   function loadEngine() {
     if (S.engine) return S.engine;
     S.engine = (async () => {
-      const go = new Go();
-      const ready = new Promise(res => { window.gcqReady = res; });
-      let buf = null;
-      if (canGunzip()) {
-        try {
-          const r = await fetch('engine.wasm.gz?v=' + VER);
-          if (!r.ok) throw new Error('http ' + r.status);
-          buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-        } catch (e) { buf = null; }
+      mark('engStart');
+      const key = 'engine-' + ENGINE;
+      const hit = await idb.get(key);
+      let done = false;
+      if (hit && hit.byteLength > 1000000) {
+        BOOT.from.eng = '這台存的';
+        BOOT.size.eng = hit.byteLength;
+        try { await runEngine(hit); done = true; } catch (e) {
+          BOOT.errs.push('這台存的查詢程式不能用：' + e.message);
+          await idb.del(key);
+          if (window.gcq) throw e; // 程式已經跑起來又出事：不要再跑第二份
+        }
       }
-      if (!buf) {
-        const r = await fetch('engine.wasm?v=' + VER);
-        if (!r.ok) throw new Error('engine ' + r.status);
-        buf = await r.arrayBuffer();
+      if (!done) {
+        const buf = await downloadEngine();
+        BOOT.from.eng = '下載';
+        await runEngine(buf);
+        // 存起來給下次（舊版本的刪掉）；存不了就算了（私密瀏覽、空間不夠）
+        idb.keys().then(ks => Promise.all((ks || []).filter(k => typeof k === 'string' && k.startsWith('engine-') && k !== key).map(k => idb.del(k))))
+          .then(() => idb.set(key, buf));
       }
-      const res = await WebAssembly.instantiate(buf, go.importObject);
-      go.run(res.instance);
-      await ready;
+      mark('engReady');
+      bootStep('ready', 'eng', '');
       return true;
     })();
     return S.engine;
@@ -244,7 +443,7 @@ const GCQ = (() => {
     const age = seen ? (nowMs() - seen.getTime()) / 60000 : 9999;
     const tone = age < 75 ? 'ok' : age < 60 * 18 ? 'warn' : 'bad';
     el.querySelector('.dot').className = 'dot ' + tone;
-    el.querySelector('.t').textContent = '資料 ' + stampShort(S.info.at);
+    el.querySelector('.t').textContent = '資料 ' + stampShort(S.info.at) + (S.updating ? '・更新中…' : ''); // 1.4.1 先顯示這台存的，最新的還在拿
     el.title = `資料是倉庫電腦（${S.info.pc || ''}）${S.info.at} 整理的` + (S.snap && S.snap.at ? `；倉庫電腦最後一次連線 ${S.snap.at}` : '') + '。按一下檢查有沒有更新。';
     const b = $('#banner');
     if (S.fail) { b.className = 'err'; b.hidden = false; b.textContent = S.fail; return; }
@@ -299,7 +498,8 @@ const GCQ = (() => {
     const main = $('#main');
     document.title = (NAV.find(n => n.k === v) || NAV[0]).t + '｜高成倉查詢';
     if (def.needData !== false && !S.loaded) {
-      if (!S.fail) main.innerHTML = '<div class="boot"><div class="spin"></div><p>載入資料中…（第一次比較久，大約 5～10 秒）</p></div>';
+      if (!S.fail) main.innerHTML = '<div class="boot"><div class="spin"></div><p>打開中…</p></div>'; // 1.4.1 不寫「大約 5～10 秒」：下面一行寫正在做哪一步、已經幾秒
+      paintBoot();
       return;
     }
     // 每次都畫在新的框裡（舊的框連同上面的事件一起丟掉）
@@ -465,39 +665,79 @@ const GCQ = (() => {
       return;
     }
     S.u = p.u; S.s = p.s; S.base = scriptURL(p.u);
+    BOOT.timer = setInterval(paintBoot, 1000);
     route();
     const eng = loadEngine();
-    // 上次的資料先拿來用（打開比較快、沒網路也看得到），同時去拿最新的
-    let cached = null;
-    try { cached = JSON.parse(store.get('pack.' + S.u) || 'null'); } catch (e) { cached = null; }
-    const fresh = fetchPack().then(r => ({ r }), e => ({ e }));
+    // 上次的資料先拿來用（打開比較快、沒網路也看得到）
+    let cached = await cacheGet();
+    // 1.4.1 上次整理這份暫存時畫面就卡死了（沒有走完）：這次不用它，重新跟 Google 拿
+    if (cached && BOOT.last && BOOT.last.k === 'cache') { BOOT.errs.push('上次整理這台存的資料沒有走完：這次略過'); cached = null; }
+    // 1.4.1 有暫存：先問 Google 資料有沒有更新（很小），沒更新就不用再下載整包
+    const fresh = (cached && cached.meta && cached.meta.hash
+      ? (async () => {
+        mark('dataStart');
+        bootStep('meta', 'data', '問 Google 資料有沒有更新');
+        const m = await apiGet({ api: 'meta', s: S.s });
+        if (!m.ok) throw new Error(m.err || 'bad');
+        if (m.meta && m.meta.hash === cached.meta.hash) {
+          mark('dataDone');
+          BOOT.from.data = '這台存的，Google 上沒有更新';
+          bootStep('same', 'data', '');
+          return { same: true, snap: m.snap || null };
+        }
+        BOOT.m.dataStart = 0;
+        return fetchPack();
+      })()
+      : fetchPack()).then(r => ({ r }), e => ({ e }));
     try { await eng; } catch (e) {
+      bootEnd(false);
       msgPage('這台的瀏覽器跑不動查詢網頁', `<p>需要比較新的瀏覽器（Chrome、Edge、Safari 16.4 以後）。${esc(e.message)}</p>`);
       return;
     }
-    if (cached && cached.data && canGunzip()) {
+    if (cached) {
+      mark('workStart');
+      bootStep('cache', 'work', '整理這台存的資料');
       try {
-        useData(await gunzipB64(cached.data), cached.meta);
+        useData(cached.json || await gunzipB64(cached.data), cached.meta);
         S.snap = cached.snap || null;
+        mark('workDone');
+        bootStep('cached', 'work', '');
+        mark('shown');
+        bootEnd(true);
+        S.updating = true;
         renderStatus(); route();
-      } catch (e) { S.loaded = false; }
+      } catch (e) { S.loaded = false; BOOT.errs.push('這台存的資料讀不懂：' + e.message); bootStep('cachebad', 'work', ''); BOOT.m.workStart = 0; }
     }
     const f = await fresh;
+    S.updating = false;
     if (f.e) {
       const [t, h] = failText(f.e);
       if (S.loaded) {
         setFail(t + '：畫面上是上次（' + stampShort(S.info.at) + '）的資料。');
-      } else { msgPage(t, h); $('#dstat .t').textContent = '沒有資料'; }
+      } else { bootEnd(false); msgPage(t, h); $('#dstat .t').textContent = '沒有資料'; }
+      return;
+    }
+    if (f.r.same) {
+      S.snap = f.r.snap || S.snap;
+      renderStatus();
+      S.lastCheck = Date.now();
       return;
     }
     if (f.r.none) {
-      if (!S.loaded) msgPage('倉庫的電腦還沒有傳查詢資料', '<p>要用倉庫工具 1.13.0 以後的版本，打開自動同步，等它傳一次（資料有變就會傳）。</p>');
+      if (!S.loaded) { bootEnd(false); msgPage('倉庫的電腦還沒有傳查詢資料', '<p>要用倉庫工具 1.13.0 以後的版本，打開自動同步，等它傳一次（資料有變就會傳）。</p>'); }
       return;
     }
     if (!S.loaded || f.r.meta.hash !== S.hash) {
-      try { useData(f.r.json, f.r.meta); } catch (e) { msgPage('資料讀不懂', `<p>${esc(e.message)}</p>`); return; }
+      const first = !S.loaded;
+      if (first) { mark('workStart'); bootStep('parse', 'work', '整理資料'); }
+      try { useData(f.r.json, f.r.meta); } catch (e) {
+        if (first) { bootEnd(false); msgPage('資料讀不懂', `<p>${esc(e.message)}</p>`); } else setFail('新的資料讀不懂（' + e.message + '）：畫面上是上次的資料。');
+        return;
+      }
       setFail('');
+      if (first) { mark('workDone'); mark('shown'); bootEnd(true); }
       route();
+      if (!first) toast('資料已更新（' + stampShort(S.info.at) + '）。');
     }
     renderStatus();
     S.lastCheck = Date.now();
@@ -505,7 +745,8 @@ const GCQ = (() => {
   function setBadge(n) { if (S.badge !== n) { S.badge = n; renderTabs(); } }
 
   return { VER, S, $, esc, svg, store, toast, copyText, copyLine, download, debounce, lines, isComposing, go, setParams, route, view, call, xlsx,
-    sheet, closeSheet, docHTML, printDoc, start, stampShort, setBadge, checkUpdate, loadEngine, nowISO, nowMs, phone };
+    sheet, closeSheet, docHTML, printDoc, start, stampShort, setBadge, checkUpdate, loadEngine, nowISO, nowMs, phone,
+    ENGINE, bootSum: () => BOOT.sum, bootDetail };
 })();
 // 發票試算（iv.js，和網頁版同一份畫面）要用的：GCW.api 換成引擎和這台瀏覽器的記錄
 const GCW = {
