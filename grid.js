@@ -182,7 +182,7 @@ GCQ.grid = (() => {
     function layout() {
       const W = sc.clientWidth;
       if (!W || !data.cols.length) return;
-      const k = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 * (window.innerWidth <= 760 ? 0.92 : 1);
+      const k = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 * (GCQ.phone() ? 0.92 : 1);
       const out = data.cols.map(c => c.min * k);
       const minSum = out.reduce((a, b) => a + b, 0);
       let wSum = 0;

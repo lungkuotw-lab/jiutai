@@ -41,7 +41,7 @@
    <h2>發票填寫預覽</h2><span class="chip" id="ivChip"></span></div>
    <label class="merge"><input type="checkbox" id="ivMerge">品名和規格寫在同一行</label></div>
   <p class="hint"><b>藍字</b>是要手寫的內容，紅字是中文大寫，照著填就好。</p>
-  <div id="ivSheetNote"></div><div id="ivSheets"></div></section>
+  <div id="ivSheetNote"></div><p class="ivswipe">可左右滑動對照完整發票，或橫放手機檢視。</p><div id="ivSheets"></div></section>
 </div><aside class="iv-side"><div class="card" id="ivSide"></div></aside></div>
 <p class="foot">二聯式發票試算（高成倉查詢網頁）｜計算和倉庫工具是同一份程式；打的內容只存在這個瀏覽器，不會傳出去。</p>`;
     q('#ivNew').addEventListener('click', newSheet);

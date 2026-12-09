@@ -22,6 +22,25 @@
     return lines(arr.slice(0, 1)) + `<details class="msum"><summary>更多說明（${arr.length - 1} 行）</summary>${lines(arr.slice(1))}</details>`;
   }
 
+  // 1.4.0 庫存頁：說明（合計、寄庫的算法、ERP 欄的說明、都對上的）收成一行「▸ 說明（N 行）：第一句…」，點了展開，記在這個瀏覽器；
+  // 要注意的（紅、琥珀、搜尋）一直看得到。電腦、手機都一樣（手機原本「更多說明」那一套不用在這一頁）。
+  function stockNoteOpen() { try { return localStorage.getItem('gcq-stocknote') === '1'; } catch (e) { return false; } }
+  function foldLines(arr) {
+    const all = (arr || []).filter(l => l && l.s), notes = all.filter(l => l.n);
+    if (!notes.length) return sumLines(all);
+    const open = stockNoteOpen();
+    const row = l => `<div class="${l.c ? 'c-' + l.c : ''}${l.b ? ' b' : ''}">${esc(l.s)}</div>`;
+    let h = '<div class="lines">', done = false;
+    for (const l of all) {
+      if (!l.n) { h += row(l); continue; }
+      if (done) continue;
+      done = true;
+      h += `<button type="button" class="sfold${open ? ' open' : ''}" data-fold="stock" aria-expanded="${open}"><span class="tri" aria-hidden="true"></span><b>說明（${notes.length} 行）${open ? '　收起' : ''}</b>${open ? '' : `<span class="first">${esc(notes[0].s)}</span>`}</button>`;
+      if (open) h += `<div class="sfnotes">${notes.map(row).join('')}</div>`;
+    }
+    return h + '</div>';
+  }
+
   // ====================== 明細 ======================
   function infoHTML(info) {
     return '<div class="info">' + (info || []).filter(x => x[1]).map(([k, v]) => `<div class="i"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('') + '</div>';
@@ -144,7 +163,7 @@
         }
         if (T.ph) h += `<label class="search">${ICO.sr}<input class="inp q" type="search" placeholder="${esc(T.ph)}" value="${esc(st.q)}" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>`;
         if (T.chk) h += `<label class="chk"><input type="checkbox" class="all"${st.chk ? ' checked' : ''}>${esc(T.chk)}</label>`;
-        h += '<span class="grow"></span><span class="xb"></span></div><div class="pills" hidden></div><div class="sum"></div><div class="gh"></div>';
+        h += `<span class="grow"></span><span class="xb"></span></div><div class="pills" hidden></div><div class="sum"></div><div class="gh${key === 'prod' || key === 'cust' ? ' narrow' : ''}"></div>`; // 1.4.0 欄少的表最寬 1360px
         el.innerHTML = h;
         const xb = el.querySelector('.xb');
         if (key === 'ship') {
@@ -163,13 +182,19 @@
           const [b1, b2] = xb.querySelectorAll('button');
           b1.addEventListener('click', () => xlsx({ what: 'stock', year: st.y, q: st.q, all: st.chk }));
           b2.addEventListener('click', () => { const d = safe(() => call('doc', { what: 'stock', year: st.y, q: st.q, all: st.chk })); if (d) printDoc(d); });
+        } else if (key === 'prod' || key === 'cust') { // 1.4.0 品名總表、客戶總表（停用的也匯出；有打搜尋時只匯出符合的）
+          const what = key === 'prod' ? 'prod' : 'custs';
+          xb.innerHTML = btn('匯出 Excel', ICO.xls, 'dl') + ' ' + btn('列印／存 PDF', ICO.prt, 'dl');
+          const [b1, b2] = xb.querySelectorAll('button');
+          b1.addEventListener('click', () => xlsx({ what, year: st.y, q: st.q }));
+          b2.addEventListener('click', () => { const d = safe(() => call('doc', { what, year: st.y, q: st.q })); if (d) printDoc(d); });
         }
         const g = grid(el.querySelector('.gh'), { name: key, onOpen: r => T.open(st.y, r), openLabel: T.openLabel });
         const refresh = () => {
           const r = safe(() => call('gc', { year: st.y, tab: T.tab, month: st.m, q: st.q, chk: st.chk }));
           if (!r) return;
           st.m = r.month;
-          el.querySelector('.sum').innerHTML = sumLines(r.summary);
+          el.querySelector('.sum').innerHTML = key === 'stock' ? foldLines(r.summary) : sumLines(r.summary);
           const pl = el.querySelector('.pills');
           if (r.extra && r.extra.pills && r.extra.pills.length) {
             pl.hidden = false;
@@ -195,6 +220,11 @@
           q.addEventListener('keydown', e => { if (e.key === 'Escape' && q.value) { e.stopPropagation(); q.value = ''; st.q = ''; refresh(); save(); } });
         }
         el.querySelector('.pills').addEventListener('click', e => { const b = e.target.closest('[data-count]'); if (b) openCount(st.y, +b.dataset.count); });
+        el.querySelector('.sum').addEventListener('click', e => { // 1.4.0 庫存頁的說明收起／展開
+          if (!e.target.closest('[data-fold=stock]')) return;
+          try { localStorage.setItem('gcq-stocknote', stockNoteOpen() ? '0' : '1'); } catch (er) { /* 不能記：只有這次 */ }
+          refresh();
+        });
         const all = el.querySelector('.all');
         if (all) all.addEventListener('change', () => { st.chk = all.checked; refresh(); save(); });
         refresh();

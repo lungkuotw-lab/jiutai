@@ -15,6 +15,11 @@
 .iv-grid { display: grid; grid-template-columns: minmax(0, 1fr) 21.5rem; gap: 1.25rem; align-items: start; }
 .iv-side { position: sticky; top: 4.6rem; }
 @media (max-width: 960px) { .iv-grid { grid-template-columns: minmax(0, 1fr); } .iv-side { position: static; } }
+.iv-grid > * { min-width: 0; }
+/* 1.4.0 手機直向：發票預覽保持 560px 寬、外層左右捲（不疊字、不變省略號）；上面一行提示 */
+#ivSheets { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.iv .ivswipe { display: none; color: var(--muted); font-size: .92rem; margin: .2rem 0 .4rem; }
+@media (max-width: 600px) { #ivSheets .inv { min-width: 560px; } .iv .ivswipe { display: block; } }
 .iv label.f { display: block; }
 .iv label.f > span { display: block; color: var(--muted); font-size: .95rem; margin-bottom: .2rem; }
 .iv input.t { width: 100%; border: 1.5px solid var(--line); border-radius: .5rem; padding: .55rem .7rem; background: #fff; min-height: 2.9rem; }
@@ -46,6 +51,7 @@
 .iv .out span { display: block; color: var(--muted); font-size: .9rem; }
 .iv .out b { display: block; font-family: var(--num); font-size: 1.15rem; overflow-wrap: anywhere; }
 .iv .out .hl b { color: var(--carbon); font-size: 1.3rem; }
+@media (max-width: 600px) { .iv .out { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* 1.4.0 手機直向：摘要四格排 2×2，數字不斷行 */
 .iv .calc { color: var(--muted); margin-top: .5rem; }
 .iv .item .note { margin-top: .6rem; }
 .iv .add { width: 100%; border: 2px dashed var(--carbon); color: var(--carbon); background: #fff; border-radius: .6rem; padding: .7rem; font-weight: 700; }

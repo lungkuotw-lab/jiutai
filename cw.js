@@ -3,21 +3,60 @@
 // 點一格看放什麼、複製儲位清單、匯出圖檔（PNG）。
 (() => {
   const { esc, call, setParams, toast, copyLine, download, debounce, S } = GCQ;
-  const C = { bg: '#E8ECF1', paper: '#FFFFFF', wall: '#3A4048', grid: '#E9EDF2', grid5: '#D3D9E1', ink: '#1B1F24', steel: '#5B6470',
+  const CC = { bg: '#E8ECF1', paper: '#FFFFFF', wall: '#3A4048', grid: '#E9EDF2', grid5: '#D3D9E1', ink: '#1B1F24', steel: '#5B6470',
     match: '#FFB300', matchBg: '#FFF4CC', empty: '#A3ACB9', doorInk: '#00F8F8', sel: '#2F6BFF' };
   const WALL = 15, FONT = '"Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans TC","PingFang TC",sans-serif';
   const col = (s, d) => (/^#?[0-9a-fA-F]{6}$/.test(String(s || '').trim()) ? '#' + String(s).trim().replace('#', '') : d);
   const linesOf = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
   const order = k => ({ area: 0, slot: 1, label: 2 }[k] ?? 3);
 
+  // 1.4.0 主題（收斂、高訊號）：只在畫的時候換色，不改儲位資料；匯出的圖照樣經典。和原生版 cw_draw_windows.go 一樣：
+  // 收斂＝你選的顏色換低彩度版本（色相不變，只畫在頂條、框、極淡的底；規格字深色）；高訊號＝線稿（白底、細灰框）；
+  // 貨車進出貨區（名字有「貨車」「進出貨」）灰底、灰虛線框、灰字。中性色照 theme_palette.go 換好的值。
+  const CT = { bg: '#E2E8F0', wall: '#334155', paper: '#FFFFFF', grid: '#E2E8F0', grid5: '#CBD5E1', ink: '#0F172A', steel: '#475569', empty: '#94A3B8' };
+  const themeOf = () => { const t = document.documentElement.dataset.theme; return t === 'refined' || t === 'signal' ? t : 'classic'; };
+  const hx = v => '#' + v.map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const rgbOf = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const mix = (a, b, t) => { const x = rgbOf(a), y = rgbOf(b); return hx(x.map((v, i) => Math.floor(v * (1 - t) + y[i] * t + 0.5))); };
+  // muted：和 theme_palette.go 的 cwMutedRGB 同一套算法
+  function muted(c) {
+    const [r, g, b] = rgbOf(c).map(v => v / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, s = 0;
+    if (d > 1e-9) {
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    const s2 = 0.36 * (1 - Math.exp(-s / 0.4)), l2 = Math.min(0.48, 0.33 + l * 0.2);
+    const C2 = (1 - Math.abs(2 * l2 - 1)) * s2, hp = ((h / 60) % 6 + 6) % 6, X = C2 * (1 - Math.abs((hp % 2) - 1)), m = l2 - C2 / 2;
+    const [R, G, B] = hp < 1 ? [C2, X, 0] : hp < 2 ? [X, C2, 0] : hp < 3 ? [0, C2, X] : hp < 4 ? [0, X, C2] : hp < 5 ? [X, 0, C2] : [C2, 0, X];
+    return hx([R + m, G + m, B + m].map(v => v * 255));
+  }
+  GCQ.cwMuted = muted; // 測試用
+  const truck = o => /貨車|進出貨/.test(String(o.text || '') + String(o.code || ''));
+  function dashed(g, draw, lw, color) { g.save(); g.setLineDash([lw * 3, lw * 2.2]); g.lineWidth = lw; g.strokeStyle = color; draw(); g.stroke(); g.restore(); }
+
+  // 1.4.0 範圍：外牆加上放在牆外的東西（例如寫在牆外的字），整個都畫得到、上面不會被切掉
+  function extent(lay) {
+    let x0 = -WALL, y0 = -WALL, x1 = lay.W + WALL, y1 = lay.L + WALL;
+    for (const o of lay.objs || []) {
+      if (!(o.w > 0 && o.h > 0)) continue;
+      x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h);
+    }
+    return { x0, y0, x1, y1 };
+  }
+  // 高÷寬（直的、橫的）
+  function ratioOf(lay, land) { const e = extent(lay); return land ? (e.x1 - e.x0) / (e.y1 - e.y0) : (e.y1 - e.y0) / (e.x1 - e.x0); }
   // 換算：直的 (x, y)；橫的 u＝−y、v＝x（和儲位管理一樣）
   function xf(lay, land, W, H, pad) {
-    const bw = (land ? lay.L : lay.W) + 2 * WALL, bh = (land ? lay.W : lay.L) + 2 * WALL;
+    const e = extent(lay);
+    const bw = land ? e.y1 - e.y0 : e.x1 - e.x0, bh = land ? e.x1 - e.x0 : e.y1 - e.y0;
     const k = Math.min((W - 2 * pad) / bw, (H - 2 * pad) / bh);
     const ox = (W - bw * k) / 2, oy = (H - bh * k) / 2;
     return {
       k, land,
-      pt(x, y) { return land ? [ox + (lay.L + WALL - y) * k, oy + (x + WALL) * k] : [ox + (x + WALL) * k, oy + (y + WALL) * k]; },
+      pt(x, y) { return land ? [ox + (e.y1 - y) * k, oy + (x - e.x0) * k] : [ox + (x - e.x0) * k, oy + (y - e.y0) * k]; },
       rect(x, y, w, h) {
         const [ax, ay] = this.pt(x, y), [bx, by] = this.pt(x + w, y + h);
         return { l: Math.min(ax, bx), t: Math.min(ay, by), r: Math.max(ax, bx), b: Math.max(ay, by) };
@@ -57,7 +96,9 @@
     g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const s of f.lines) { g.fillText(s, (r.l + r.r) / 2, y); y += lh; }
   }
-  function paint(g, lay, T, W, H, hits, selId) {
+  function paint(g, lay, T, W, H, hits, selId, exporting) {
+    const th = exporting ? 'classic' : themeOf();
+    const C = th === 'classic' ? CC : Object.assign({}, CC, CT);
     g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
     const outer = T.rect(-WALL, -WALL, lay.W + 2 * WALL, lay.L + 2 * WALL), inner = T.rect(0, 0, lay.W, lay.L);
     g.fillStyle = C.wall; g.fillRect(outer.l, outer.t, outer.r - outer.l, outer.b - outer.t);
@@ -80,8 +121,13 @@
       const pref = (o.size || 0) * T.k;
       if (o.kind === 'slot') {
         const hit = hits.has(o.id);
-        g.fillStyle = hit ? C.matchBg : C.paper; g.fillRect(r.l, r.t, r.r - r.l, r.b - r.t);
-        g.lineWidth = hit ? Math.max(3, 9 * T.k) : lw; g.strokeStyle = hit ? C.match : (o.id === selId ? C.sel : C.ink);
+        const tagC = col(o.tag, C.steel);
+        let fill = C.paper, line = C.ink, tagBg = tagC, ink0 = col(o.ink, C.ink);
+        if (th === 'refined') { const m = muted(tagC); fill = mix(m, '#FFFFFF', 0.92); line = m; tagBg = m; ink0 = '#1E293B'; }
+        else if (th === 'signal') { line = '#CBD5E1'; tagBg = '#64748B'; ink0 = '#1E293B'; }
+        g.fillStyle = hit ? C.matchBg : fill; g.fillRect(r.l, r.t, r.r - r.l, r.b - r.t);
+        if (th === 'refined' && !hit) { g.fillStyle = line; g.fillRect(r.l, r.t, r.r - r.l, Math.max(2, 8 * T.k)); } // 收斂：顏色在上面一條
+        g.lineWidth = hit ? Math.max(3, 9 * T.k) : lw; g.strokeStyle = hit ? C.match : (o.id === selId ? C.sel : line);
         g.strokeRect(r.l, r.t, r.r - r.l, r.b - r.t);
         const pad = Math.max(2, 7 * T.k);
         const inn = { l: r.l + pad, t: r.t + pad, r: r.r - pad, b: r.b - pad };
@@ -94,25 +140,39 @@
           const tw = g.measureText(code).width + px * 0.66, th = px * 1.25;
           const cx = (inn.l + inn.r) / 2;
           const tr = { l: cx - tw / 2, t: inn.b - th, r: cx + tw / 2, b: inn.b };
-          g.fillStyle = col(o.tag, C.steel); rr(g, tr, Math.max(2, px / 4)); g.fill();
+          g.fillStyle = tagBg; rr(g, tr, Math.max(2, px / 4)); g.fill();
           g.fillStyle = C.paper; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(code, cx, (tr.t + tr.b) / 2 + px * 0.04);
           inn.b = tr.t - Math.max(1, px / 5);
         }
-        let items = linesOf(o.text), ink = col(o.ink, C.ink);
+        let items = linesOf(o.text), ink = ink0;
         if (!items.length) { items = ['空']; ink = C.empty; }
         if (inn.b - inn.t > 6) drawLines(g, fit(g, items, inn.r - inn.l, inn.b - inn.t, pref || 28 * T.k, 400), inn, ink);
         rects.push({ o, r });
       } else if (o.kind === 'area') {
+        if (th !== 'classic' && truck(o)) { // 貨車進出貨區
+          g.fillStyle = '#F8FAFC'; g.fillRect(r.l, r.t, r.r - r.l, r.b - r.t);
+          dashed(g, () => { g.beginPath(); g.rect(r.l, r.t, r.r - r.l, r.b - r.t); }, lw, '#94A3B8');
+          name(g, o, r, Math.max(2, 12 * T.k), pref || 40 * T.k, '#475569', true);
+          continue;
+        }
         g.lineWidth = lw; g.strokeStyle = C.ink; g.fillStyle = C.paper;
         if (o.shape === 'ellipse') {
           g.beginPath(); g.ellipse((r.l + r.r) / 2, (r.t + r.b) / 2, (r.r - r.l) / 2, (r.b - r.t) / 2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
         } else if (o.shape === 'round') { rr(g, r, Math.min(r.r - r.l, r.b - r.t) * 0.14); g.fill(); g.stroke(); }
         else { g.fillRect(r.l, r.t, r.r - r.l, r.b - r.t); g.strokeRect(r.l, r.t, r.r - r.l, r.b - r.t); }
-        name(g, o, r, Math.max(2, 12 * T.k), pref || 40 * T.k);
+        name(g, o, r, Math.max(2, 12 * T.k), pref || 40 * T.k, th === 'classic' ? C.ink : '#1E293B', th !== 'classic');
       } else if (o.kind === 'label') {
         const rad = Math.max(2, Math.min(r.r - r.l, r.b - r.t) * 0.18);
-        if (String(o.tag || '').trim()) { g.fillStyle = col(o.tag, C.steel); rr(g, r, rad); g.fill(); name(g, o, r, 5 * T.k, pref || 30 * T.k, C.paper); }
-        else { g.fillStyle = C.paper; rr(g, r, rad); g.fill(); g.lineWidth = Math.max(1, 2 * T.k); g.strokeStyle = '#7A8494'; g.stroke(); name(g, o, r, 4 * T.k, pref || 22 * T.k); }
+        if (th !== 'classic' && truck(o)) { // 貨車進出貨區
+          g.fillStyle = '#F8FAFC'; rr(g, r, rad); g.fill();
+          dashed(g, () => rr(g, r, rad), Math.max(1, 2 * T.k), '#94A3B8');
+          name(g, o, r, 4 * T.k, pref || 22 * T.k, '#475569', true);
+        } else if (String(o.tag || '').trim()) {
+          if (th === 'refined') { g.fillStyle = muted(col(o.tag, C.steel)); rr(g, r, rad); g.fill(); name(g, o, r, 5 * T.k, pref || 30 * T.k, '#FFFFFF', true); }
+          else if (th === 'signal') { g.fillStyle = '#FFFFFF'; rr(g, r, rad); g.fill(); g.lineWidth = Math.max(1, 2 * T.k); g.strokeStyle = '#CBD5E1'; g.stroke(); name(g, o, r, 5 * T.k, pref || 30 * T.k, '#1E293B', true); }
+          else { g.fillStyle = col(o.tag, C.steel); rr(g, r, rad); g.fill(); name(g, o, r, 5 * T.k, pref || 30 * T.k, C.paper); }
+        }
+        else { g.fillStyle = C.paper; rr(g, r, rad); g.fill(); g.lineWidth = Math.max(1, 2 * T.k); g.strokeStyle = th === 'classic' ? '#7A8494' : '#5F6F86'; g.stroke(); name(g, o, r, 4 * T.k, pref || 22 * T.k, th === 'classic' ? undefined : C.ink); }
       } else if (o.kind === 'door') {
         g.lineWidth = Math.max(1, 2 * T.k); g.strokeStyle = C.ink; g.fillStyle = C.paper;
         if (o.door === 'roll') { rr(g, r, Math.min(r.r - r.l, r.b - r.t) / 2); g.fill(); g.stroke(); }
@@ -129,7 +189,8 @@
     }
     return rects;
   }
-  function name(g, o, r, pad, pref, inkDef) {
+  // force：主題換過的字色（不管儲位資料裡選的字色）
+  function name(g, o, r, pad, pref, inkDef, force) {
     const inn = { l: r.l + pad, t: r.t + pad, r: r.r - pad, b: r.b - pad };
     const items = linesOf(o.text);
     if (!items.length || inn.r <= inn.l || inn.b <= inn.t) return;
@@ -138,7 +199,7 @@
       const w = Math.max(...f.lines.map(s => g.measureText(s).width)), lh = f.px * 1.2, cy = (inn.t + inn.b) / 2, cx = (inn.l + inn.r) / 2;
       g.fillStyle = col(o.bg, '#000'); g.fillRect(cx - w / 2 - 3, cy - f.lines.length * lh / 2 - 3, w + 6, f.lines.length * lh + 6);
     }
-    drawLines(g, f, inn, col(o.ink, inkDef || C.ink));
+    drawLines(g, f, inn, force ? inkDef : col(o.ink, inkDef || CC.ink));
   }
 
   GCQ.view('cw', {
@@ -160,7 +221,7 @@
       function draw() {
         rot.textContent = land ? '改成直的（前門在下）' : '改成橫的（前門在左）';
         const W = Math.round(box.clientWidth * zoom);
-        const ratio = land ? (lay.W + 2 * WALL) / (lay.L + 2 * WALL) : (lay.L + 2 * WALL) / (lay.W + 2 * WALL);
+        const ratio = ratioOf(lay, land);
         const H = Math.max(260, Math.min(W * ratio + 40, (land ? 900 : 2400) * zoom));
         const dpr = window.devicePixelRatio || 1;
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -203,24 +264,26 @@
         if (a.dataset.a === 'list') copyLine(v.list, '儲位清單');
         if (a.dataset.a === 'png') {
           // 匯出：長邊 2400 px，上面寫標題、下面寫時間（和畫面同一套畫法）
-          const ratio = land ? (lay.W + 2 * WALL) / (lay.L + 2 * WALL) : (lay.L + 2 * WALL) / (lay.W + 2 * WALL);
+          const ratio = ratioOf(lay, land);
           const W = ratio < 1 ? 2400 : Math.round(2400 / ratio), H = ratio < 1 ? Math.round(2400 * ratio) : 2400;
           const top = 70, bot = 50;
           const c2 = document.createElement('canvas'); c2.width = W; c2.height = H + top + bot;
           const g = c2.getContext('2d');
           g.fillStyle = '#fff'; g.fillRect(0, 0, c2.width, c2.height);
           g.save(); g.translate(0, top);
-          paint(g, lay, xf(lay, land, W, H, 20), W, H, hits, 0);
+          paint(g, lay, xf(lay, land, W, H, 20), W, H, hits, 0, true); // 匯出的圖一律經典
           g.restore();
-          g.fillStyle = C.ink; g.font = `700 34px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+          g.fillStyle = CC.ink; g.font = `700 34px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
           g.fillText('高成倉儲位圖' + (land ? '（前門在左）' : '（前門在下）'), 24, top / 2);
-          g.font = `400 20px ${FONT}`; g.fillStyle = C.steel;
+          g.font = `400 20px ${FONT}`; g.fillStyle = CC.steel;
           g.fillText(`儲位管理 ${v.saved || ''} 的配置｜高成倉查詢網頁匯出`, 24, top + H + bot / 2);
           c2.toBlob(b => { if (b) { const d = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); download(`高成倉儲位圖_${d}.png`, b, 'image/png'); toast('已下載儲位圖。'); } }, 'image/png');
         }
       });
       q.addEventListener('input', debounce(search, 220));
       if (window.ResizeObserver) new ResizeObserver(debounce(draw, 60)).observe(box);
+      const onTheme = () => { if (cv.isConnected) draw(); else window.removeEventListener('gcq-theme', onTheme); }; // 1.4.0 換主題就重畫
+      window.addEventListener('gcq-theme', onTheme);
       search();
     }
   });

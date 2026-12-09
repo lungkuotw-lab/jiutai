@@ -2,7 +2,7 @@
 // 高成倉查詢網頁：共用的部分（讀連結、從 Apps Script 拿資料包、載入引擎、分頁切換、提示、複製、選單、明細視窗、下載、列印）。
 // 畫面上的表格、合計、搜尋、匯出檔都是引擎（engine.wasm，和倉庫工具同一份程式）算的，這裡只負責畫出來。
 const GCQ = (() => {
-  const VER = '1.3.0';
+  const VER = '1.4.0';
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NAV = [
@@ -74,9 +74,18 @@ const GCQ = (() => {
     return '<div class="lines">' + arr.map(l => `<div class="${l.c ? 'c-' + l.c : ''}${l.b ? ' b' : ''}">${esc(l.s)}</div>`).join('') + '</div>';
   }
   function isComposing(e) { return e.isComposing || e.keyCode === 229; }
-  // 1.2.0 手機（寬度 760 以下）：表格、庫存分析改成卡片；和 app.css 的手機斷點一樣
-  const PHONE = window.matchMedia ? matchMedia('(max-width: 760px)') : { matches: false };
+  // 1.2.0 手機：表格、庫存分析改成卡片；和 app.css 的手機斷點一樣
+  // 1.4.0 寬至少 960 而且高至少 500 才是電腦版（手機橫放寬度夠、高度不夠，照樣用手機版）
+  const PHONE = window.matchMedia ? matchMedia('(max-width: 959.98px), (max-height: 499.98px)') : { matches: false };
   const phone = () => !!PHONE.matches;
+  // 1.4.0 橫向捲動的列（預警的小膠囊、庫存分析的分頁）：右邊還有東西時淡出，提示可以滑（app.css .fadeR）
+  function edgeFade() {
+    for (const el of document.querySelectorAll('.mchips2:not(.wrap), .ktabs')) {
+      const upd = () => el.classList.toggle('fadeR', el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
+      if (!el.dataset.fade) { el.dataset.fade = '1'; el.addEventListener('scroll', upd, { passive: true }); }
+      upd();
+    }
+  }
 
   // ---------- 連結（# 後面：u＝Apps Script 部署、s＝分享碼、v＝分頁，其他是分頁自己的） ----------
   function readHash() {
@@ -246,11 +255,30 @@ const GCQ = (() => {
   }
   function setFail(msg) { S.fail = msg || ''; renderStatus(); }
 
+  // ---------- 1.4.0 主題（只換顏色；記在這個瀏覽器：手機在「更多」、電腦在分頁列最右邊） ----------
+  const THEMES = [['classic', '經典'], ['refined', '收斂'], ['signal', '高訊號']];
+  function curTheme() { try { const t = localStorage.getItem('gcq-theme'); return THEMES.some(x => x[0] === t) ? t : 'classic'; } catch (e) { return 'classic'; } }
+  function themeName(k) { return (THEMES.find(x => x[0] === k) || THEMES[0])[1]; }
+  function setTheme(k) {
+    if (k === 'classic') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = k;
+    try { localStorage.setItem('gcq-theme', k); } catch (e) { /* 這支瀏覽器不能記：只有這次 */ }
+    for (const b of document.querySelectorAll('[data-theme-k]')) b.classList.toggle('on', b.dataset.themeK === k);
+    const tb = $('#themeBtn'); if (tb) tb.textContent = '主題：' + themeName(k);
+    window.dispatchEvent(new Event('gcq-theme')); // 畫布（儲位）要重畫
+  }
+  const themeRow = () => `<div class="themerow"><span class="tl">主題（只換顏色）</span><div class="seg">${THEMES.map(([k, t]) => `<button type="button" data-theme-k="${k}" class="${curTheme() === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+  function themeSheet() {
+    const sh = sheet({ title: '主題' });
+    sh.body.innerHTML = themeRow() + '<p class="small t2">經典＝原本的顏色；收斂＝低彩度，適合長時間看；高訊號＝只亮要注意的（缺口、逾期、付款條件）。記在這個瀏覽器。</p>';
+    sh.body.addEventListener('click', e => { const b = e.target.closest('[data-theme-k]'); if (b) setTheme(b.dataset.themeK); });
+  }
+
   // ---------- 分頁 ----------
   function view(name, def) { S.views[name] = def; }
   function renderTabs() {
     const kcN = S.badge;
-    $('#tabs').innerHTML = NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}${n.k === 'kc' && kcN ? `<span class="badge b-red">${kcN}</span>` : ''}</button>`).join('');
+    $('#tabs').innerHTML = NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}${n.k === 'kc' && kcN ? `<span class="badge b-red">${kcN}</span>` : ''}</button>`).join('') +
+      `<button type="button" id="themeBtn" class="themebtn">主題：${themeName(curTheme())}</button>`;
     const P = [['home', '總覽'], ['search', '搜尋'], ['stock', '庫存'], ['kc', '預警'], ['more', '更多']];
     const inMore = !['home', 'search', 'stock', 'kc'].includes(S.view);
     $('#ptabs').innerHTML = P.map(([k, t]) => `<button type="button" data-v="${k}" class="${S.view === k || (k === 'more' && inMore) ? 'on' : ''}">${svg(k)}${k === 'kc' && kcN ? `<span class="badge b-red">${kcN}</span>` : ''}<span>${t}</span></button>`).join('');
@@ -283,8 +311,12 @@ const GCQ = (() => {
   }
   function moreSheet() {
     const sh = sheet({ title: '全部分頁' });
-    sh.body.innerHTML = '<div class="moresheet">' + NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}</button>`).join('') + '</div>';
-    sh.body.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { closeSheet(); go(b.dataset.v, {}); } });
+    sh.body.innerHTML = '<div class="moresheet">' + NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}</button>`).join('') + '</div>' + themeRow();
+    sh.body.addEventListener('click', e => {
+      const t = e.target.closest('[data-theme-k]');
+      if (t) { setTheme(t.dataset.themeK); return; }
+      const b = e.target.closest('button[data-v]'); if (b) { closeSheet(); go(b.dataset.v, {}); }
+    });
   }
 
   // ---------- 明細視窗 ----------
@@ -346,6 +378,11 @@ const GCQ = (() => {
     p.appendChild(st);
     const t = document.title;
     document.title = doc.File || doc.Title || t;
+    // 1.4.0 列印一律經典的顏色（和倉庫工具的匯出、列印一樣）：印的時候先拿掉主題，印完（afterprint）放回去
+    const root = document.documentElement, th = root.dataset.theme;
+    let done = false;
+    const back = () => { if (done) return; done = true; window.removeEventListener('afterprint', back); if (th) root.dataset.theme = th; };
+    if (th) { delete root.dataset.theme; window.addEventListener('afterprint', back); setTimeout(back, 120000); }
     setTimeout(() => { window.print(); document.title = t; }, 60);
   }
 
@@ -395,6 +432,11 @@ const GCQ = (() => {
     window.addEventListener('hashchange', route);
     // 1.2.0 轉橫、拉寬視窗跨過手機斷點：照新的寬度重畫（表格⇄卡片）
     if (PHONE.addEventListener) PHONE.addEventListener('change', () => { if (S.view) route(); });
+    // 1.4.0 畫面換了內容、轉方向：重新看哪些橫向捲動的列要淡出
+    let fadeT = 0;
+    const fadeSoon = () => { clearTimeout(fadeT); fadeT = setTimeout(edgeFade, 50); };
+    if (window.MutationObserver) new MutationObserver(fadeSoon).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', fadeSoon);
     // 標題列的高度（手機上庫存分析的分頁列黏在它下面）
     const bar = $('#bar');
     const setBarH = () => document.documentElement.style.setProperty('--barh', bar.offsetHeight + 'px');
@@ -411,6 +453,7 @@ const GCQ = (() => {
     $('#gq').addEventListener('keydown', e => {
       if (e.key === 'Enter' && !isComposing(e)) { const q = e.target.value.trim(); if (q) { go('search', { q }); e.target.blur(); } }
     });
+    $('#tabs').addEventListener('click', e => { if (e.target.closest('#themeBtn')) themeSheet(); });
     $('#dstat').addEventListener('click', () => checkUpdate(true));
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastCheck > 120000) checkUpdate(false); });
     setInterval(() => { if (!document.hidden) checkUpdate(false); }, 5 * 60000);

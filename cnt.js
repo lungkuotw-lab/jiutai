@@ -134,6 +134,7 @@
   function rowHTML(it, d) {
     const x = d.items[it.p] || {}, r = res(it, x);
     return `<div class="cnt-r${x.e ? ' done' : ''}" data-p="${it.p}"><div class="cnt-h"><b>${spW(it.s)}</b><span class="t3 small">${esc(it.c || '')}</span><span class="grow"></span><span class="t2">${it.q != null ? `帳上 ${it.q} ${esc(it.u || '')}` : ''}</span></div>` +
+      (it.j ? `<div class="cnt-j">含寄庫 ${it.j}：${esc(it.jw || '')}（客戶的貨也要點）</div>` : '') +
       `<div class="cnt-in"><input class="inp cin" inputmode="tel" enterkeyhint="next" autocomplete="off" data-p="${it.p}" value="${esc(x.e || '')}" placeholder="${esc(it.t ? '上次：' + it.t : '點到的數量')}" aria-label="${esc(it.s)} 點到的數量">` +
       `<span class="cres ${r.cls}">${r.h}</span></div>` +
       (x.n != null && (x.n || cur.note === it.p) ? `<input class="inp cnote" data-p="${it.p}" maxlength="120" placeholder="備註（例：後排還有一綑沒點）" value="${esc(x.n || '')}">` : `<button type="button" class="lnk small" data-c="note" data-p="${it.p}">＋備註</button>`) + '</div>';
