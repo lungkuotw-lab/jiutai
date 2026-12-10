@@ -2,8 +2,8 @@
 // 高成倉查詢網頁：共用的部分（讀連結、從 Apps Script 拿資料包、載入引擎、分頁切換、提示、複製、選單、明細視窗、下載、列印）。
 // 畫面上的表格、合計、搜尋、匯出檔都是引擎（engine.wasm，和倉庫工具同一份程式）算的，這裡只負責畫出來。
 const GCQ = (() => {
-  const VER = '1.4.1';
-  const ENGINE = '1.4.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.4.1 只改網頁，引擎沒換
+  const VER = '1.5.0';
+  const ENGINE = '1.4.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.4.1、1.5.0 只改網頁，引擎沒換
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NAV = [
@@ -15,7 +15,17 @@ const GCQ = (() => {
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     stock: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
     kc: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
-    more: '<path d="M4 7h16M4 12h16M4 17h16"/>'
+    more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    // 1.5.0 Mac 風版面的側邊欄（一般的線條圖示）
+    ship: '<path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3.2v2.8h-7"/><circle cx="6.5" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/>',
+    in: '<path d="M12 3.5v9"/><path d="M8 9l4 4 4-4"/><path d="M4 13.5v5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-5"/>',
+    cust: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.3-3.8 4.1-5.8 7.5-5.8s6.2 2 7.5 5.8"/>',
+    prod: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3-8.7 8.7z"/><circle cx="8" cy="8" r="1.4"/>',
+    plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M8 17h6"/>',
+    cw: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
+    iv: '<path d="M6 3h12v18l-2.5-1.6L13 21l-2.5-1.6L8 21l-2-1.3z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
+    look: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>',
+    app: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'
   };
   const svg = (k, n) => `<svg width="${n || 22}" height="${n || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ''}</svg>`;
 
@@ -466,10 +476,114 @@ const GCQ = (() => {
     window.dispatchEvent(new Event('gcq-theme')); // 畫布（儲位）要重畫
   }
   const themeRow = () => `<div class="themerow"><span class="tl">主題（只換顏色）</span><div class="seg">${THEMES.map(([k, t]) => `<button type="button" data-theme-k="${k}" class="${curTheme() === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+  // 1.5.0 主題鈕打開「外觀」：版面＋主題（主題鈕的字照舊，原本的版面一個像素都不變）
   function themeSheet() {
-    const sh = sheet({ title: '主題' });
-    sh.body.innerHTML = themeRow() + '<p class="small t2">經典＝原本的顏色；收斂＝低彩度，適合長時間看；高訊號＝只亮要注意的（缺口、逾期、付款條件）。記在這個瀏覽器。</p>';
-    sh.body.addEventListener('click', e => { const b = e.target.closest('[data-theme-k]'); if (b) setTheme(b.dataset.themeK); });
+    const sh = sheet({ title: '外觀' });
+    sh.body.innerHTML = layoutRow() + themeRow() + '<p class="small t2">版面：原本＝上面一排分頁；Mac 風＝電腦是左邊側邊欄、圓角卡片，手機是 iPhone 的樣子（大標題、半透明的上下兩條）。' +
+      '主題只換顏色：經典＝原本的顏色；收斂＝低彩度，適合長時間看；高訊號＝只亮要注意的（缺口、逾期、付款條件）。版面和主題可以自由搭配，記在這個瀏覽器；列印照舊用經典的樣子。</p>';
+    sh.body.addEventListener('click', lookClick);
+  }
+  function lookClick(e) {
+    const l = e.target.closest('[data-layout-k]');
+    if (l) { setLayout(l.dataset.layoutK); return; }
+    const b = e.target.closest('[data-theme-k]');
+    if (b) setTheme(b.dataset.themeK);
+  }
+
+  // ---------- 1.5.0 版面（原本／Mac 風；和主題分開選，記在這個瀏覽器）：Mac 風在電腦是左邊側邊欄、圓角卡片，手機是 iPhone 的樣子 ----------
+  const LAYOUTS = [['classic', '原本'], ['mac', 'Mac 風']];
+  const isMac = () => document.documentElement.dataset.layout === 'mac';
+  const layoutRow = () => `<div class="themerow"><span class="tl">版面</span><div class="seg">${LAYOUTS.map(([k, t]) => `<button type="button" data-layout-k="${k}" class="${(isMac() ? 'mac' : 'classic') === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+  function setLayout(k) {
+    const root = document.documentElement;
+    if (k === 'mac') root.dataset.layout = 'mac'; else { k = 'classic'; delete root.dataset.layout; }
+    try { localStorage.setItem('gcq-layout', k); } catch (e) { /* 這支瀏覽器不能記：只有這次 */ }
+    for (const b of document.querySelectorAll('[data-layout-k]')) b.classList.toggle('on', b.dataset.layoutK === k);
+    paintChrome();
+  }
+  // 版面換了：手機上面那條的顏色、側邊欄、頁名
+  function paintChrome() {
+    const mac = isMac();
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = mac ? '#F2F4F7' : '#1B1F24';
+    const side = $('#side');
+    if (mac && side && !side.firstChild) buildSide();
+    renderSide();
+    paintTitle();
+    if (!mac) closeLook();
+  }
+  const SIDE = [['', ['home', 'search']], ['查詢', ['ship', 'in', 'stock', 'cust', 'prod', 'plan']], ['分析・工具', ['kc', 'cw', 'iv']]];
+  function buildSide() {
+    const t = k => (NAV.find(n => n.k === k) || { t: k }).t;
+    $('#side').innerHTML = `<button type="button" class="sb-brand" data-v="home" title="回總覽"><span class="ic">${svg('app', 18)}</span><span class="nm"><b>高成倉查詢</b><small>只能看・查詢網頁 ${VER}</small></span></button>` +
+      SIDE.map(([h, ks]) => (h ? `<div class="sb-h">${h}</div>` : '') + ks.map(k => `<button type="button" class="sb-i" data-v="${k}" title="${esc(t(k))}" aria-label="${esc(t(k))}">${svg(k, 18)}<span class="tx">${esc(t(k))}</span></button>`).join('')).join('') +
+      `<div class="sb-foot"><button type="button" class="sb-look" data-a="look" aria-haspopup="dialog" aria-expanded="false" title="外觀：版面、主題" aria-label="外觀">${svg('look', 16)}<span>外觀</span></button></div>`;
+  }
+  // 側邊欄跟著分頁走：選到的那一頁、庫存分析的紅色數字
+  function renderSide() {
+    const side = $('#side');
+    if (!side || !side.firstChild) return;
+    for (const b of side.querySelectorAll('.sb-i')) {
+      const on = b.dataset.v === S.view;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (b.dataset.v !== 'kc') continue;
+      let bd = b.querySelector('.badge');
+      if (S.badge) {
+        if (!bd) { bd = document.createElement('span'); bd.className = 'badge b-red'; b.appendChild(bd); }
+        bd.textContent = S.badge;
+      } else if (bd) bd.remove();
+      b.setAttribute('aria-label', '庫存分析' + (S.badge ? '（' + S.badge + ' 項預警）' : ''));
+    }
+  }
+  // 頁名：電腦在上面那條的左邊，手機是內容最上面的大標題（Mac 風才有）
+  function paintTitle() {
+    const mac = isMac();
+    const t = (NAV.find(n => n.k === S.view) || NAV[0]).t;
+    const bt = $('#bar .btitle');
+    if (bt) bt.textContent = mac ? t : '';
+    const main = $('#main');
+    let lt = $('#main > .ltitle');
+    if (mac && $('#main > .view')) {
+      if (!lt) { lt = document.createElement('h1'); lt.className = 'ltitle'; main.prepend(lt); }
+      lt.textContent = t;
+    } else if (lt) lt.remove();
+  }
+  // 外觀（Mac 風的電腦：側邊欄下面的鈕，旁邊跳出小視窗）
+  let lookPop = null;
+  function openLook(anchor) {
+    if (lookPop) { closeLook(); return; }
+    const p = document.createElement('div');
+    p.className = 'lpop';
+    p.setAttribute('role', 'dialog');
+    p.setAttribute('aria-label', '外觀');
+    const seg = (name, list, cur, attr) => `<div class="row"><span>${name}</span><div class="sg" role="group" aria-label="${name}">${list.map(([k, t]) => `<button type="button" ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+    p.innerHTML = '<h3>外觀</h3>' + seg('版面', LAYOUTS, isMac() ? 'mac' : 'classic', 'data-layout-k') + seg('主題', THEMES, curTheme(), 'data-theme-k') +
+      '<p>版面和主題分開選，可以自由搭配；主題只換顏色。列印照舊用經典的樣子。記在這個瀏覽器。</p>';
+    document.body.appendChild(p);
+    lookPop = { el: p, anchor };
+    anchor.setAttribute('aria-expanded', 'true');
+    placeLook();
+    p.addEventListener('click', lookClick);
+    setTimeout(() => { const b = p.querySelector('button.on') || p.querySelector('button'); if (b && lookPop && lookPop.el === p) b.focus({ preventScroll: true }); }, 0);
+  }
+  function placeLook() {
+    if (!lookPop) return;
+    const p = lookPop.el, a = lookPop.anchor.getBoundingClientRect();
+    const w = p.offsetWidth, h = p.offsetHeight;
+    let x = a.right + 10, y = a.bottom - h;
+    if (x + w > innerWidth - 8) x = Math.max(8, innerWidth - 8 - w);
+    y = Math.max(8, Math.min(y, innerHeight - 8 - h));
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+  }
+  function closeLook(focusBack) {
+    if (!lookPop) return;
+    const { el, anchor } = lookPop;
+    lookPop = null;
+    el.remove();
+    anchor.setAttribute('aria-expanded', 'false');
+    if (focusBack && anchor.isConnected && anchor.offsetParent) anchor.focus({ preventScroll: true });
   }
 
   // ---------- 分頁 ----------
@@ -481,6 +595,7 @@ const GCQ = (() => {
     const P = [['home', '總覽'], ['search', '搜尋'], ['stock', '庫存'], ['kc', '預警'], ['more', '更多']];
     const inMore = !['home', 'search', 'stock', 'kc'].includes(S.view);
     $('#ptabs').innerHTML = P.map(([k, t]) => `<button type="button" data-v="${k}" class="${S.view === k || (k === 'more' && inMore) ? 'on' : ''}">${svg(k)}${k === 'kc' && kcN ? `<span class="badge b-red">${kcN}</span>` : ''}<span>${t}</span></button>`).join('');
+    renderSide();
   }
   function route() {
     const p = readHash();
@@ -500,6 +615,7 @@ const GCQ = (() => {
     if (def.needData !== false && !S.loaded) {
       if (!S.fail) main.innerHTML = '<div class="boot"><div class="spin"></div><p>打開中…</p></div>'; // 1.4.1 不寫「大約 5～10 秒」：下面一行寫正在做哪一步、已經幾秒
       paintBoot();
+      paintTitle();
       return;
     }
     // 每次都畫在新的框裡（舊的框連同上面的事件一起丟掉）
@@ -508,13 +624,13 @@ const GCQ = (() => {
     main.replaceChildren(box);
     window.scrollTo(0, 0);
     try { def.render(box, params); } catch (e) { box.innerHTML = `<div class="card msgpage"><h2>這一頁出了問題</h2><p>${esc(e.message)}</p></div>`; console.error(e); }
+    paintTitle();
   }
   function moreSheet() {
     const sh = sheet({ title: '全部分頁' });
-    sh.body.innerHTML = '<div class="moresheet">' + NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}</button>`).join('') + '</div>' + themeRow();
+    sh.body.innerHTML = '<div class="moresheet">' + NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}</button>`).join('') + '</div>' + layoutRow() + themeRow();
     sh.body.addEventListener('click', e => {
-      const t = e.target.closest('[data-theme-k]');
-      if (t) { setTheme(t.dataset.themeK); return; }
+      if (e.target.closest('[data-theme-k], [data-layout-k]')) { lookClick(e); return; }
       const b = e.target.closest('button[data-v]'); if (b) { closeSheet(); go(b.dataset.v, {}); }
     });
   }
@@ -642,7 +758,21 @@ const GCQ = (() => {
     const setBarH = () => document.documentElement.style.setProperty('--barh', bar.offsetHeight + 'px');
     if (window.ResizeObserver) new ResizeObserver(setBarH).observe(bar);
     setBarH();
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && curSheet) { e.preventDefault(); closeSheet(); } });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (lookPop) { e.preventDefault(); closeLook(true); } else if (curSheet) { e.preventDefault(); closeSheet(); }
+    });
+    // 1.5.0 Mac 風版面：側邊欄、外觀的小視窗
+    paintChrome();
+    const side = $('#side');
+    if (side) side.addEventListener('click', e => {
+      const a = e.target.closest('[data-a="look"]');
+      if (a) { openLook(a); return; }
+      const b = e.target.closest('button[data-v]');
+      if (b) { closeLook(); go(b.dataset.v, {}); }
+    });
+    document.addEventListener('pointerdown', e => { if (lookPop && !lookPop.el.contains(e.target) && !lookPop.anchor.contains(e.target)) closeLook(); });
+    window.addEventListener('resize', () => placeLook());
     $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v, {}); });
     $('#ptabs').addEventListener('click', e => {
       const b = e.target.closest('button[data-v]');
@@ -746,7 +876,7 @@ const GCQ = (() => {
 
   return { VER, S, $, esc, svg, store, toast, copyText, copyLine, download, debounce, lines, isComposing, go, setParams, route, view, call, xlsx,
     sheet, closeSheet, docHTML, printDoc, start, stampShort, setBadge, checkUpdate, loadEngine, nowISO, nowMs, phone,
-    ENGINE, bootSum: () => BOOT.sum, bootDetail };
+    ENGINE, bootSum: () => BOOT.sum, bootDetail, setLayout, isMac };
 })();
 // 發票試算（iv.js，和網頁版同一份畫面）要用的：GCW.api 換成引擎和這台瀏覽器的記錄
 const GCW = {

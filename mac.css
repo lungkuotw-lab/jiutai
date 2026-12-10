@@ -1,0 +1,149 @@
+/* 查詢網頁 1.5.0 Mac 風版面（版面和主題分開選，記在這個瀏覽器）：電腦是左邊側邊欄＋圓角卡片＋膠囊按鈕，
+   手機是 iPhone 的樣子（大標題、半透明的上下兩條、從下面拉上來的明細）。只在 html[data-layout="mac"] 時有作用：
+   原本的版面一個像素都不變。顏色用主題的變數（收斂、高訊號跟著換），三個主題各自的底色寫在下面；
+   這個檔不給 theme_css.go 產生主題（theme_css_test.go 略過 mac.css）。列印不受影響（列印只印 #print，照舊經典）。 */
+#side, .btitle, .ltitle { display: none; }
+:root[data-layout="mac"] { --m-canvas: #ECEFF3; --m-side: #E3E7ED; --m-hair: #DFE4EA; --m-zebra: #F6F7F9; --m-seg: #E3E7ED; --m-glass: rgba(246, 247, 249, .82);
+  --m-r: 14px; --m-sidew: 232px; --bg: var(--m-canvas); }
+/* 收斂、高訊號的底色比經典淺一點：直接寫在底色上的橘字（不算在合計裡、還沒定車）對比要 ≥ 4.5 */
+:root[data-layout="mac"][data-theme="refined"] { --m-canvas: #F1F4F8; --m-side: #E2E8F0; --m-hair: #DCE3EC; --m-zebra: #F7F9FB; --m-seg: #E2E8F0; --m-glass: rgba(243, 246, 250, .82); }
+:root[data-layout="mac"][data-theme="signal"] { --m-canvas: #F3F4F7; --m-side: #E4E7EB; --m-hair: #E0E3E8; --m-zebra: #F7F8FA; --m-seg: #E4E7EB; --m-glass: rgba(245, 246, 248, .82); }
+/* 經典的淡灰字（說明、資料時間）寫在比較深的底色上：深一點才看得清楚（只有畫面上；列印照舊） */
+@media screen { :root[data-layout="mac"]:not([data-theme]) { --ink3: #636C78; } }
+
+/* ---------- 共用元件（電腦、手機都一樣） ---------- */
+:root[data-layout="mac"] .card { border-radius: var(--m-r); box-shadow: 0 1px 2px rgba(15, 30, 50, .05); }
+:root[data-layout="mac"] .btn { border-radius: 999px; box-shadow: 0 1px 1px rgba(15, 30, 50, .05); }
+:root[data-layout="mac"] .btn.pri { box-shadow: 0 1px 3px rgba(15, 30, 50, .22); }
+:root[data-layout="mac"] .inp, :root[data-layout="mac"] .sel { border-radius: 9px; }
+:root[data-layout="mac"] .inp:focus { outline: 3px solid rgba(47, 107, 255, .22); outline-offset: 0; }
+:root[data-layout="mac"] .search .inp, :root[data-layout="mac"] .month { border-radius: 999px; }
+:root[data-layout="mac"] .info .i, :root[data-layout="mac"] .note-box { border-radius: 10px; }
+@media screen { :root[data-layout="mac"] .doc { border-radius: var(--m-r); } }
+:root[data-layout="mac"] .ktabs { border: 0; border-radius: 999px; background: var(--m-seg); padding: 3px; gap: 2px; }
+:root[data-layout="mac"] .ktabs button { border-radius: 999px; color: var(--ink); }
+:root[data-layout="mac"] .ktabs button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(15, 30, 50, .16); }
+:root[data-layout="mac"] .ktabs button.on .badge.b-red { background: var(--red-t); } :root[data-layout="mac"] .ktabs button.on .badge.b-amber { background: var(--amber-t); }
+:root[data-layout="mac"] .ktabs button.on .badge.b-green { background: var(--green-t); } :root[data-layout="mac"] .ktabs button.on .badge.b-purple { background: var(--purple-t); }
+:root[data-layout="mac"] .ktabs button.on .badge.b-blue { background: var(--tint); } :root[data-layout="mac"] .ktabs button.on .badge.b-gray { background: var(--line2); }
+:root[data-layout="mac"] .themerow .seg { border: 0; border-radius: 999px; padding: 2px; background: var(--m-seg); gap: 2px; }
+:root[data-layout="mac"] .themerow .seg button { border: 0; border-radius: 999px; background: transparent; min-height: 36px; color: var(--ink); }
+:root[data-layout="mac"] .themerow .seg button + button { border-left: 0; }
+:root[data-layout="mac"] .themerow .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(15, 30, 50, .16); }
+:root[data-layout="mac"] .moresheet button { border-radius: 12px; }
+:root[data-layout="mac"] .ctxmenu { border: 0; border-radius: 10px; padding: 5px; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .2), 0 12px 32px rgba(0, 0, 0, .2); }
+:root[data-layout="mac"] .ctxmenu button { border-radius: 6px; padding: 7px 10px; }
+:root[data-layout="mac"] .ctxmenu button:hover, :root[data-layout="mac"] .ctxmenu button:focus { background: var(--pri); color: #fff; }
+:root[data-layout="mac"] .ctxmenu button:hover .kb, :root[data-layout="mac"] .ctxmenu button:focus .kb { color: rgba(255, 255, 255, .85); }
+:root[data-layout="mac"] #toast .tm { border-radius: 12px; }
+:root[data-layout="mac"] .sheet .sh .x { width: 32px; height: 32px; border-radius: 999px; background: var(--line2); font-size: 15px; }
+:root[data-layout="mac"] .sheet .sh .x:hover { background: var(--line); }
+
+/* 表格：沒有直線、圓角；一天黃一天白的表（出貨、入庫）照舊用日期分色，其他的表用斑馬紋代替橫線；選到的一列圓角 */
+:root[data-layout="mac"] .grid:not(.cm) { border-color: var(--m-hair); border-radius: var(--m-r); box-shadow: 0 1px 2px rgba(15, 30, 50, .05); }
+:root[data-layout="mac"] .grid:not(.cm) .gs { border-radius: var(--m-r); }
+:root[data-layout="mac"] .grid th { background: var(--card); color: var(--ink2); font-weight: 600; border-bottom-color: var(--m-hair); }
+:root[data-layout="mac"] .grid th + th { border-left-color: transparent; }
+:root[data-layout="mac"] .grid:not(:has(tr.bg-y)) td { border-bottom-color: transparent; }
+:root[data-layout="mac"] .grid:not(:has(tr.bg-y)) tbody tr:nth-child(even):not([class*="bg-"]):not(:hover) td { background: var(--m-zebra); }
+:root[data-layout="mac"] .grid tr.sel td:first-child { border-radius: 8px 0 0 8px; }
+:root[data-layout="mac"] .grid tr.sel td:last-child { border-radius: 0 8px 8px 0; }
+
+/* ---------- 電腦：左邊側邊欄、上面那條變成工具列（頁名、搜尋、資料時間） ---------- */
+@media (min-width: 960px) and (min-height: 500px) {
+  :root[data-layout="mac"] #side { display: flex; flex-direction: column; position: fixed; z-index: 35; left: 8px; top: 8px; bottom: 8px; width: var(--m-sidew);
+    border-radius: 16px; background: var(--m-side); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), 0 1px 4px rgba(15, 30, 50, .1);
+    padding: 12px 9px 10px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  :root[data-layout="mac"] #bar, :root[data-layout="mac"] #banner { margin-left: calc(var(--m-sidew) + 8px); }
+  :root[data-layout="mac"] main { margin-left: max(calc(var(--m-sidew) + 8px), calc(50vw + var(--m-sidew) / 2 + 4px - 740px)); margin-right: auto; }
+  :root[data-layout="mac"] #bar { background: var(--m-canvas); color: var(--ink); gap: 12px; padding-top: 12px; padding-bottom: 8px; }
+  :root[data-layout="mac"] #bar .brand { display: none; }
+  :root[data-layout="mac"] .btitle { display: block; flex: 0 1 auto; min-width: 0; margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-layout="mac"] .gsearch { margin-left: auto; flex: 0 1 380px; height: 36px; background: var(--card); border: 0; border-radius: 999px;
+    box-shadow: 0 0 0 1px var(--m-hair), 0 1px 2px rgba(15, 30, 50, .05); color: var(--ink2); }
+  :root[data-layout="mac"] .gsearch:focus-within { box-shadow: 0 0 0 1px var(--pri), 0 0 0 4px rgba(47, 107, 255, .18); }
+  :root[data-layout="mac"] .gsearch input { color: var(--ink); }
+  :root[data-layout="mac"] .gsearch input::placeholder { color: var(--ink3); }
+  :root[data-layout="mac"] .dstat { margin-left: 0; color: var(--ink2); }
+  :root[data-layout="mac"] .dstat:hover { background: var(--card); border-color: var(--m-hair); color: var(--ink); }
+  :root[data-layout="mac"] #tabs { display: none; }
+  :root[data-layout="mac"] #banner { margin-right: 8px; border-bottom: 0; border-radius: 12px; }
+  :root[data-layout="mac"] .shade { padding: 8px; }
+  :root[data-layout="mac"] .sheet { border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 0, 0, .06); }
+
+  #side .sb-brand { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink); text-align: left;
+    padding: 2px 8px 12px; border-radius: 10px; }
+  #side .sb-brand .ic { flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center;
+    background: linear-gradient(160deg, #3A6E9E, #1F4E79); box-shadow: 0 1px 2px rgba(15, 30, 50, .3), inset 0 1px 0 rgba(255, 255, 255, .25); }
+  #side .sb-brand .ic svg { stroke: #fff; stroke-width: 1.8; }
+  #side .sb-brand .nm { min-width: 0; }
+  #side .sb-brand b { display: block; font-size: 15.5px; line-height: 1.3; }
+  #side .sb-brand small { display: block; font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
+  #side .sb-h { font-size: 12px; font-weight: 700; color: var(--ink2); padding: 12px 10px 4px; }
+  #side .sb-i { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink); text-align: left;
+    padding: 7px 10px; border-radius: 9px; font-size: 15px; line-height: 1.35; }
+  #side .sb-i:hover { background: rgba(15, 30, 50, .06); }
+  #side .sb-i.on { background: var(--pri); color: #fff; font-weight: 700; }
+  #side .sb-i svg { flex: none; stroke: var(--pri); stroke-width: 1.7; }
+  #side .sb-i.on svg { stroke: #fff; }
+  #side .sb-i .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #side .sb-i .badge { flex: none; }
+  #side .sb-foot { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  #side .sb-look { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 999px; background: var(--card);
+    box-shadow: 0 0 0 1px var(--m-hair); padding: 7px 12px; font-size: 14px; color: var(--ink); }
+  #side .sb-look:hover { background: var(--m-zebra); }
+  #side .sb-look[aria-expanded="true"] { background: var(--pri); color: #fff; box-shadow: none; }
+}
+
+/* 比較窄的電腦視窗（960～1279）：側邊欄收成一排圖示（滑過去有頁名），內容的寬度和原本的版面差不多 */
+@media (min-width: 960px) and (max-width: 1279.98px) and (min-height: 500px) {
+  :root[data-layout="mac"] { --m-sidew: 64px; }
+  :root[data-layout="mac"] #side { padding: 12px 8px 10px; }
+  #side .sb-brand { justify-content: center; padding: 2px 0 10px; }
+  #side .sb-brand .nm, #side .sb-i .tx, #side .sb-look span { display: none; }
+  #side .sb-h { height: 1px; padding: 0; margin: 8px; overflow: hidden; color: transparent; background: rgba(15, 30, 50, .12); }
+  #side .sb-i { position: relative; justify-content: center; padding: 9px 0; }
+  #side .sb-i svg { width: 20px; height: 20px; }
+  #side .sb-i .badge { position: absolute; top: 1px; right: 2px; height: 16px; min-width: 16px; padding: 0 4px; font-size: 10.5px; }
+  #side .sb-look { padding: 8px 0; }
+}
+
+/* 外觀的小視窗（Mac 風的電腦） */
+.lpop { position: fixed; z-index: 60; width: 320px; max-width: calc(100vw - 16px); background: var(--card); color: var(--ink); border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 0, 0, .1); display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; animation: lpop-in .14s ease-out; }
+.lpop h3 { margin: 0; font-size: 15.5px; }
+.lpop .row { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; align-items: center; }
+.lpop .row > span { color: var(--ink2); }
+.lpop .sg { display: flex; padding: 2px; border-radius: 999px; background: var(--m-seg, #E3E7ED); }
+.lpop .sg button { flex: 1; border: 0; border-radius: 999px; background: transparent; padding: 5px 6px; font-size: 14px; white-space: nowrap; color: var(--ink); }
+.lpop .sg button.on { background: var(--card); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
+.lpop p { margin: 0; font-size: 12.5px; color: var(--ink2); line-height: 1.55; }
+@keyframes lpop-in { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+
+/* ---------- 手機：iPhone 的樣子 ---------- */
+@media (max-width: 959.98px), (max-height: 499.98px) {
+  :root[data-layout="mac"] #bar { background: var(--m-glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    color: var(--ink); box-shadow: 0 .5px 0 rgba(15, 30, 50, .16); }
+  :root[data-layout="mac"] #bar .ro { background: rgba(118, 118, 128, .14); color: var(--ink2); }
+  :root[data-layout="mac"] .gsearch { background: rgba(118, 118, 128, .12); border: 0; border-radius: 10px; color: var(--ink2); }
+  :root[data-layout="mac"] .gsearch input { color: var(--ink); }
+  :root[data-layout="mac"] .gsearch input::placeholder { color: var(--ink3); }
+  :root[data-layout="mac"] .dstat { color: var(--ink2); }
+  :root[data-layout="mac"] .dstat:hover { border-color: transparent; color: var(--ink); }
+  :root[data-layout="mac"] #ptabs { background: var(--m-glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-top: 0; box-shadow: 0 -.5px 0 rgba(15, 30, 50, .18); }
+  :root[data-layout="mac"] #ptabs button { color: var(--ink2); }
+  :root[data-layout="mac"] #ptabs button.on { color: var(--pri); }
+  :root[data-layout="mac"] .ltitle { display: block; margin: 2px 0 10px; font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: .01em; }
+  :root[data-layout="mac"] .shade { align-items: flex-end; }
+  :root[data-layout="mac"] .sheet { height: calc(100% - 24px - env(safe-area-inset-top)); border-radius: 14px 14px 0 0; overflow: hidden; }
+  :root[data-layout="mac"] .shade.bottom .sheet { height: auto; }
+  :root[data-layout="mac"] .sheet .sh { position: relative; padding-top: 20px; border-radius: 14px 14px 0 0; }
+  :root[data-layout="mac"] .sheet .sh::before { content: ""; position: absolute; left: 50%; top: 6px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
+    background: rgba(60, 60, 67, .3); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-layout="mac"] #bar, :root[data-layout="mac"] #ptabs { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--m-canvas); }
+}
+@media (prefers-reduced-motion: reduce) { .lpop { animation: none; } }

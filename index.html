@@ -12,17 +12,21 @@
 <title>高成倉查詢</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="app.css?v=1.4.1">
-<link rel="stylesheet" href="iv.css?v=1.4.1">
-<link rel="stylesheet" href="theme.css?v=1.4.1">
-<script>try { var t = localStorage.getItem('gcq-theme'); if (t === 'refined' || t === 'signal') document.documentElement.dataset.theme = t; } catch (e) { /* 這支瀏覽器不能記 */ }</script>
+<link rel="stylesheet" href="app.css?v=1.5.0">
+<link rel="stylesheet" href="iv.css?v=1.5.0">
+<link rel="stylesheet" href="theme.css?v=1.5.0">
+<link rel="stylesheet" href="mac.css?v=1.5.0">
+<script>try { var t = localStorage.getItem('gcq-theme'); if (t === 'refined' || t === 'signal') document.documentElement.dataset.theme = t;
+  if (localStorage.getItem('gcq-layout') === 'mac') { document.documentElement.dataset.layout = 'mac'; document.querySelector('meta[name="theme-color"]').content = '#F2F4F7'; } } catch (e) { /* 這支瀏覽器不能記 */ }</script>
 </head>
 <body>
+<aside id="side" aria-label="側邊欄"></aside>
 <header id="bar">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path></svg>
     <span class="name">高成倉查詢</span><span class="ro">只能看</span>
   </div>
+  <h1 class="btitle"></h1>
   <label class="gsearch" id="gsearch">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
     <input type="search" id="gq" placeholder="搜尋客戶、規格、單號…" aria-label="搜尋全部" autocomplete="off" spellcheck="false" enterkeyhint="search">
@@ -35,14 +39,14 @@
 <nav id="ptabs" aria-label="主要分頁"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="print"></div>
-<script src="wasm_exec.js?v=1.4.1"></script>
-<script src="core.js?v=1.4.1"></script>
-<script src="grid.js?v=1.4.1"></script>
-<script src="views.js?v=1.4.1"></script>
-<script src="cnt.js?v=1.4.1"></script>
-<script src="kc.js?v=1.4.1"></script>
-<script src="cw.js?v=1.4.1"></script>
-<script src="iv.js?v=1.4.1"></script>
+<script src="wasm_exec.js?v=1.5.0"></script>
+<script src="core.js?v=1.5.0"></script>
+<script src="grid.js?v=1.5.0"></script>
+<script src="views.js?v=1.5.0"></script>
+<script src="cnt.js?v=1.5.0"></script>
+<script src="kc.js?v=1.5.0"></script>
+<script src="cw.js?v=1.5.0"></script>
+<script src="iv.js?v=1.5.0"></script>
 <script>GCQ.start();</script>
 </body>
 </html>
