@@ -96,6 +96,35 @@
   #side .sb-look[aria-expanded="true"] { background: var(--pri); color: #fff; box-shadow: none; }
 }
 
+/* 1.5.1 庫存分析（電腦）：和倉庫工具 1.17.1 一樣——組標題放大、捲到一張卡片中間時那一組的標題黏在上面（下一張卡片上來時被推走）、
+   訂單抬頭淡色底、依交期的逾期、今天那一組有顏色、上面一顆「全部展開／全部收起」。表格太寬時卡片裡左右捲，欄名不黏。 */
+:root[data-layout="mac"] { --kc-over-bg: #FDF1F1; --kc-over-line: #F2B8BA; --kc-over-ink: #C8242A; --kc-over-bar: #E57373;
+  --kc-today-bg: #EEF4FB; --kc-today-line: #B7CBE3; --kc-today-ink: #1F4E79; }
+:root[data-layout="mac"][data-theme="refined"], :root[data-layout="mac"][data-theme="signal"] { --kc-over-bg: #FEF3C7; --kc-over-line: #FDE68A; --kc-over-ink: #B45309;
+  --kc-over-bar: #B45309; --kc-today-bg: #EFF6FF; --kc-today-line: #BFDBFE; --kc-today-ink: #1E3A5F; }
+.kopenall { display: none; }
+@media (min-width: 960px) and (min-height: 500px) {
+  :root[data-layout="mac"] .kopenall { display: inline; margin-left: 10px; }
+  :root[data-layout="mac"] .kgroups + p.small { display: none; }
+  :root[data-layout="mac"] .kgroups { gap: 12px; }
+  :root[data-layout="mac"] .kg { overflow: clip; }
+  :root[data-layout="mac"] .kgh { position: sticky; top: var(--barh, 56px); z-index: 4; background: var(--card); border-radius: var(--m-r) var(--m-r) 0 0; padding-top: 12px; padding-bottom: 11px; }
+  :root[data-layout="mac"] .kg:not(.open) .kgh { border-radius: var(--m-r); }
+  :root[data-layout="mac"] .kg.open .kgh { box-shadow: 0 1px 0 var(--line2); }
+  :root[data-layout="mac"] .kgh:hover { background: #F6F8FB; }
+  :root[data-layout="mac"] .kgh .kt b { font-size: 18px; }
+  :root[data-layout="mac"] .kgh .kt .badge { border-radius: 999px; }
+  :root[data-layout="mac"] .krows tr.oh2 td { background: #F4F7FB; border-top-color: #E3E8EF; }
+  :root[data-layout="mac"] .kg.over { border-color: var(--kc-over-line); }
+  :root[data-layout="mac"] .kg.over .kgh { background: var(--kc-over-bg); box-shadow: inset 4px 0 0 var(--kc-over-bar); }
+  :root[data-layout="mac"] .kg.over.open .kgh { box-shadow: inset 4px 0 0 var(--kc-over-bar), 0 1px 0 var(--kc-over-line); }
+  :root[data-layout="mac"] .kg.over .kgh .kt b { color: var(--kc-over-ink); }
+  :root[data-layout="mac"] .kg.today { border-color: var(--kc-today-line); }
+  :root[data-layout="mac"] .kg.today .kgh { background: var(--kc-today-bg); box-shadow: inset 4px 0 0 var(--kc-today-ink); }
+  :root[data-layout="mac"] .kg.today.open .kgh { box-shadow: inset 4px 0 0 var(--kc-today-ink), 0 1px 0 var(--kc-today-line); }
+  :root[data-layout="mac"] .kg.today .kgh .kt b { color: var(--kc-today-ink); }
+}
+
 /* 比較窄的電腦視窗（960～1279）：側邊欄收成一排圖示（滑過去有頁名），內容的寬度和原本的版面差不多 */
 @media (min-width: 960px) and (max-width: 1279.98px) and (min-height: 500px) {
   :root[data-layout="mac"] { --m-sidew: 64px; }

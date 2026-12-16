@@ -719,3 +719,12 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
 .cntcode { padding: 12px 14px; margin: 8px 0; }
 .cntcode .btnrow { flex-wrap: wrap; }
 .pill.red { color: var(--red); }
+
+/* 1.5.1 手指點的螢幕（手機、平板）：小按鈕、連結、月份箭頭、標籤、資料時間、說明的展開、明細的關閉鈕——看起來一樣大，
+   能點到的範圍至少 44×44（Apple 建議的最小點擊範圍）。用透明的 ::after 往外擴，畫面一個像素都不變；滑鼠的電腦不受影響。 */
+@media (pointer: coarse) {
+  .lnk, .btn.sm, .month button, .pill, .dstat, .sfold, .sheet .sh .x, summary { position: relative; }
+  .lnk::after, .btn.sm::after, .month button::after, .pill::after, .dstat::after, .sfold::after, .sheet .sh .x::after, summary::after {
+    content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2));
+    left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+}

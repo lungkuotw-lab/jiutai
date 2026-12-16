@@ -236,17 +236,20 @@
   function listHTML(w) {
     const L = w.list;
     if (!L) return '';
-    let h = filterHTML(w) + `<p class="small t2 ksum">${esc(L.summary.replace('；「備妥」點一下可以切換', ''))}</p>`;
+    const many = L.groups.length > 8 && !(w.filter && w.filter.active);
+    const isOpen = g => ui.open.has(g.key) || (!many && !ui.closed.has(g.key)) || ui.allOpen;
+    // 1.5.1 Mac 風（電腦）：說明那一行後面一顆「全部展開／全部收起」（和倉庫工具 1.17.1 一樣；原本的版面不顯示，照舊最下面的連結）
+    const oa = L.groups.length > 1 ? ` <button type="button" class="lnk kopenall" data-a="openAll2">${L.groups.every(isOpen) ? '全部收起' : '全部展開'}</button>` : '';
+    let h = filterHTML(w) + `<p class="small t2 ksum">${esc(L.summary.replace('；「備妥」點一下可以切換', ''))}${oa}</p>`;
     if (L.holdSum) h += `<p class="small c-a">${esc(L.holdSum)}（倉庫電腦設的）</p>`;
     if (!L.groups.length) return h + `<div class="card pad">${esc(L.empty)}</div>`;
-    const many = L.groups.length > 8 && !(w.filter && w.filter.active);
     const plan = colPlan(L, Math.max(0, (root.clientWidth || window.innerWidth - 34) - 2)); // 1.2.1 每一組同一份欄寬（卡片框線 2px）
     h += `<div class="kgroups">`;
     for (const g of L.groups) {
-      const open = ui.open.has(g.key) || (!many && !ui.closed.has(g.key)) || ui.allOpen;
+      const open = isOpen(g);
       const pill = g.pill ? `<span class="badge ${LV[g.lv] || 'b-gray'}">${esc(g.pill)}</span>` : '';
       const tags = (g.tags || []).map(t => `<span class="badge ${TAG[t.tone] || 'b-gray'}">${esc(t.text)}</span>`).join(' ');
-      h += `<section class="card kg${open ? ' open' : ''}${g.over ? ' over' : ''}" data-key="${esc(g.key)}"><button type="button" class="kgh" aria-expanded="${open}">
+      h += `<section class="card kg${open ? ' open' : ''}${g.over ? ' over' : ''}${/^d:today/.test(g.key) ? ' today' : ''}" data-key="${esc(g.key)}"><button type="button" class="kgh" aria-expanded="${open}">
         <span class="arw">${open ? '▾' : '▸'}</span><span class="kt"><b>${esc(g.title)}</b> ${pill} ${tags}</span>${g.right ? `<span class="kr ${RIGHT[g.tone] || ''}">${esc(g.right)}</span>` : ''}
         <span class="ks t2">${esc(g.sum)}</span></button>`;
       if (open) {
@@ -1307,6 +1310,13 @@
             case 'unseen': unseenSheet(); return;
             case 'unseenAck': ackUnseen(unseenList(ws)); paint(); toast('知道了：之後有新的改動才會再出現。'); return;
             case 'openAll': ui.allOpen = !ui.allOpen; if (!ui.allOpen) { ui.open.clear(); } paint(); return;
+            case 'openAll2': { // 1.5.1 Mac 風上面那顆：全部打開了就全部收起，不然全部展開
+              const gs = ((ws || {}).list || {}).groups || [];
+              const all = gs.length && [...document.querySelectorAll('.kgroups > section.kg')].every(x => x.classList.contains('open'));
+              ui.allOpen = false; ui.open.clear(); ui.closed.clear();
+              for (const g of gs) (all ? ui.closed : ui.open).add(g.key);
+              paint(); return;
+            }
             case 'line': ui.line = !ui.line; if (!ui.line) ui.sel.clear(); paint(); if (ui.line) toast('在訂單前面打勾，再按下面的「組 LINE 訊息」。'); return;
             case 'skipped': {
               const sk = (ws.head || {}).skipped || [];
