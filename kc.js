@@ -56,7 +56,8 @@
   }
   const pcHTML = r => (r.smp ? `<span class="ksmp" title="專案代號：${esc(r.pc)}（樣品列，記得備樣品）">${esc(r.pc || '樣品')}</span>` : r.pc ? `<span class="kpc" title="專案代號">${esc(r.pc)}</span>` : '');
   // 今天、下一個上班日要出但車還沒定（收貨人二只寫「載貨-」）
-  const waitBar = w => (w.truckWait ? `<div class="kwait" role="status">${IC.truck.wait}<span>${esc(w.truckWait)}</span></div>` : '');
+  // 1.6.1 新的「今天要處理」不提定車（使用者：定不定車不影響出貨；網頁版一樣）
+  const waitBar = w => (w.truckWait && !(newOn() && w.tab === 'inbox') ? `<div class="kwait" role="status">${IC.truck.wait}<span>${esc(w.truckWait)}</span></div>` : '');
   // 1.3.0 方案二：訂單抬頭（電腦的表格）
   function headRowHTML(r, n) {
     const hd = r.hd, b = hd.b || {};
@@ -1337,7 +1338,7 @@
       const on = x.key === c.key;
       h += `<button type="button" class="kmi cat c-${esc(x.tone)}${x.n ? '' : ' zero'}${on ? ' on' : ''}" data-a="pickCat" data-v="${esc(x.key)}" role="option" aria-selected="${on}"><span class="t1"><b>${esc(x.title)}</b><span class="sp"></span><span class="cn">${x.off ? '—' : x.n}</span></span><span class="t2"><span class="s">${esc(x.sub)}</span></span>${GCQ.phone() ? PSVG.chev : ''}</button>`;
     }
-    h += `</div><p class="t2 small kmle">每一類解決了就自己消失（開了銷貨單、定了車、記了已提需求、備妥、補登完）。這裡只能看，要處理請到倉庫電腦。</p></aside><div class="kmr">${backH('分類')}`;
+    h += `</div><p class="t2 small kmle">每一類解決了就自己消失（開了銷貨單、記了已提需求、補登完）；下一個工作日要出是預告，不算進件數。這裡只能看，要處理請到倉庫電腦。</p></aside><div class="kmr">${backH('分類')}`;
     const unit = c.key === 'req' ? '個規格' : c.key === 'missed' ? '張銷貨單' : '張訂單';
     const desc = c.key === 'missed' ? String(c.desc || '').replace('按「補登…」照銷貨單補打；', '這裡只能看，補登請到倉庫電腦；') : c.desc; // 查詢網頁不能補登
     h += `<div class="kdh"><div class="kdt"><h2>${esc(c.title)}${c.off ? '' : `：${c.n} ${unit}`}</h2></div><p class="t2">${esc(desc)}</p></div>`;
