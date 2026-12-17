@@ -743,11 +743,14 @@ html[data-theme="refined"] .kg .xpay, html[data-theme="refined"] .badge.xpay { c
 html[data-theme="refined"] .badge.xpay { box-shadow: inset 0 0 0 1.4px #6D28D9; }
 html[data-theme="refined"] .bchip.p-red { background: #FFFFFF; color: #6D28D9; box-shadow: inset 0 0 0 1.4px #6D28D9; }
 html[data-theme="refined"] .bchip.p-amber { background: #F3E8FF; color: #6D28D9; box-shadow: inset 0 0 0 1.4px #DDD6FE; }
-html[data-theme="refined"] .kord .opay.red { background: #FFFFFF; border: 1.5px solid #6D28D9; } .kord .opay.red b { color: #6D28D9; }
-html[data-theme="refined"] .kord .opay.amber { background: #F3E8FF; border: 1px solid #DDD6FE; } .kord .opay.amber b { color: #6D28D9; }
+html[data-theme="refined"] .kord .opay.red { background: #FFFFFF; border: 1.5px solid #6D28D9; }
+html[data-theme="refined"] .kord .opay.red b { color: #6D28D9; }
+html[data-theme="refined"] .kord .opay.amber { background: #F3E8FF; border: 1px solid #DDD6FE; }
+html[data-theme="refined"] .kord .opay.amber b { color: #6D28D9; }
 html[data-theme="refined"] .otag.o-amber.dep, html[data-theme="refined"] .badge.b-amber.dep, html[data-theme="refined"] .tag.amber.dep { background: #F3E8FF; color: #6D28D9; }
 html[data-theme="refined"] .bi[aria-label="付款：匯款後出貨"] rect { fill: #6D28D9; }
-html[data-theme="refined"] .bi[aria-label="付款：隨貨收款"] rect { fill: #F3E8FF; stroke: #6D28D9; } .bi[aria-label="付款：隨貨收款"] circle { stroke: #6D28D9; }
+html[data-theme="refined"] .bi[aria-label="付款：隨貨收款"] rect { fill: #F3E8FF; stroke: #6D28D9; }
+html[data-theme="refined"] .bi[aria-label="付款：隨貨收款"] circle { stroke: #6D28D9; }
 html[data-theme="refined"] { --bar: #1E293B; --blue: #1E40AF; }
 html[data-theme="refined"] .gsearch input::placeholder { color: #94A3B8; }
 html[data-theme="refined"] .btn.line { border-color: #1E3A5F; color: #1E3A5F; }
@@ -765,11 +768,14 @@ html[data-theme="signal"] .kg .xpay, html[data-theme="signal"] .badge.xpay { col
 html[data-theme="signal"] .badge.xpay { box-shadow: inset 0 0 0 1.4px #6D28D9; }
 html[data-theme="signal"] .bchip.p-red { background: #FFFFFF; color: #6D28D9; box-shadow: inset 0 0 0 1.4px #6D28D9; }
 html[data-theme="signal"] .bchip.p-amber { background: #F3E8FF; color: #6D28D9; box-shadow: inset 0 0 0 1.4px #DDD6FE; }
-html[data-theme="signal"] .kord .opay.red { background: #FFFFFF; border: 1.5px solid #6D28D9; } .kord .opay.red b { color: #6D28D9; }
-html[data-theme="signal"] .kord .opay.amber { background: #F3E8FF; border: 1px solid #DDD6FE; } .kord .opay.amber b { color: #6D28D9; }
+html[data-theme="signal"] .kord .opay.red { background: #FFFFFF; border: 1.5px solid #6D28D9; }
+html[data-theme="signal"] .kord .opay.red b { color: #6D28D9; }
+html[data-theme="signal"] .kord .opay.amber { background: #F3E8FF; border: 1px solid #DDD6FE; }
+html[data-theme="signal"] .kord .opay.amber b { color: #6D28D9; }
 html[data-theme="signal"] .otag.o-amber.dep, html[data-theme="signal"] .badge.b-amber.dep, html[data-theme="signal"] .tag.amber.dep { background: #F3E8FF; color: #6D28D9; }
 html[data-theme="signal"] .bi[aria-label="付款：匯款後出貨"] rect { fill: #6D28D9; }
-html[data-theme="signal"] .bi[aria-label="付款：隨貨收款"] rect { fill: #F3E8FF; stroke: #6D28D9; } .bi[aria-label="付款：隨貨收款"] circle { stroke: #6D28D9; }
+html[data-theme="signal"] .bi[aria-label="付款：隨貨收款"] rect { fill: #F3E8FF; stroke: #6D28D9; }
+html[data-theme="signal"] .bi[aria-label="付款：隨貨收款"] circle { stroke: #6D28D9; }
 html[data-theme="signal"] { --bar: #1E293B; --blue: #1E40AF; }
 html[data-theme="signal"] .gsearch input::placeholder { color: #94A3B8; }
 html[data-theme="signal"] .btn.line { border-color: #1E3A5F; color: #1E3A5F; }
