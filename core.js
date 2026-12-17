@@ -2,8 +2,8 @@
 // 高成倉查詢網頁：共用的部分（讀連結、從 Apps Script 拿資料包、載入引擎、分頁切換、提示、複製、選單、明細視窗、下載、列印）。
 // 畫面上的表格、合計、搜尋、匯出檔都是引擎（engine.wasm，和倉庫工具同一份程式）算的，這裡只負責畫出來。
 const GCQ = (() => {
-  const VER = '1.5.1';
-  const ENGINE = '1.4.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.4.1、1.5.0 只改網頁，引擎沒換
+  const VER = '1.6.0';
+  const ENGINE = '1.6.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.6.0 引擎也換了（今天要處理、變化的分類、出了沒打）
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NAV = [
@@ -479,13 +479,16 @@ const GCQ = (() => {
   // 1.5.0 主題鈕打開「外觀」：版面＋主題（主題鈕的字照舊，原本的版面一個像素都不變）
   function themeSheet() {
     const sh = sheet({ title: '外觀' });
-    sh.body.innerHTML = layoutRow() + themeRow() + '<p class="small t2">版面：原本＝上面一排分頁；Mac 風＝電腦是左邊側邊欄、圓角卡片，手機是 iPhone 的樣子（大標題、半透明的上下兩條）。' +
+    sh.body.innerHTML = layoutRow() + kcOldRow() + themeRow() + '<p class="small t2">版面：原本＝上面一排分頁；Mac 風＝電腦是左邊側邊欄、圓角卡片，手機是 iPhone 的樣子（大標題、半透明的上下兩條）。' +
+      '庫存分析（Mac 風才有）：新的＝第一頁是今天要處理，左邊清單、右邊詳細（手機點進去看、按返回）；舊的＝和以前一樣的卡片。' +
       '主題只換顏色：經典＝原本的顏色；收斂＝低彩度，適合長時間看；高訊號＝只亮要注意的（缺口、逾期、付款條件）。版面和主題可以自由搭配，記在這個瀏覽器；列印照舊用經典的樣子。</p>';
     sh.body.addEventListener('click', lookClick);
   }
   function lookClick(e) {
     const l = e.target.closest('[data-layout-k]');
     if (l) { setLayout(l.dataset.layoutK); return; }
+    const k = e.target.closest('[data-kcold-k]'); // 1.6.0 庫存分析：新的／舊的
+    if (k) { if (GCQ.setKcOld) GCQ.setKcOld(k.dataset.kcoldK === 'old'); else { try { if (k.dataset.kcoldK === 'old') localStorage.setItem('gcq-kcold', '1'); else localStorage.removeItem('gcq-kcold'); } catch (err) { /* 不能記 */ } } for (const b of document.querySelectorAll('[data-kcold-k]')) b.classList.toggle('on', b === k); return; }
     const b = e.target.closest('[data-theme-k]');
     if (b) setTheme(b.dataset.themeK);
   }
@@ -493,13 +496,18 @@ const GCQ = (() => {
   // ---------- 1.5.0 版面（原本／Mac 風；和主題分開選，記在這個瀏覽器）：Mac 風在電腦是左邊側邊欄、圓角卡片，手機是 iPhone 的樣子 ----------
   const LAYOUTS = [['classic', '原本'], ['mac', 'Mac 風']];
   const isMac = () => document.documentElement.dataset.layout === 'mac';
+  // 1.6.0 庫存分析：新的（左邊清單、右邊詳細）／舊的（卡片）；只有 Mac 風才有，記在這個瀏覽器
+  const kcOldNow = () => { try { return localStorage.getItem('gcq-kcold') === '1'; } catch (e) { return false; } };
+  const kcOldRow = () => `<div class="themerow kcrow"${isMac() ? '' : ' hidden'}><span class="tl">庫存分析</span><div class="seg">${[['new', '新的'], ['old', '舊的']].map(([k, t]) => `<button type="button" data-kcold-k="${k}" class="${(kcOldNow() ? 'old' : 'new') === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
   const layoutRow = () => `<div class="themerow"><span class="tl">版面</span><div class="seg">${LAYOUTS.map(([k, t]) => `<button type="button" data-layout-k="${k}" class="${(isMac() ? 'mac' : 'classic') === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
   function setLayout(k) {
     const root = document.documentElement;
     if (k === 'mac') root.dataset.layout = 'mac'; else { k = 'classic'; delete root.dataset.layout; }
     try { localStorage.setItem('gcq-layout', k); } catch (e) { /* 這支瀏覽器不能記：只有這次 */ }
     for (const b of document.querySelectorAll('[data-layout-k]')) b.classList.toggle('on', b.dataset.layoutK === k);
+    for (const r of document.querySelectorAll('.kcrow')) r.hidden = k !== 'mac'; // 1.6.0 庫存分析的新／舊只有 Mac 風才有
     paintChrome();
+    if (S.view === 'kc' && GCQ.kcRelayout) GCQ.kcRelayout();
   }
   // 版面換了：手機上面那條的顏色、側邊欄、頁名
   function paintChrome() {
@@ -558,8 +566,9 @@ const GCQ = (() => {
     p.setAttribute('role', 'dialog');
     p.setAttribute('aria-label', '外觀');
     const seg = (name, list, cur, attr) => `<div class="row"><span>${name}</span><div class="sg" role="group" aria-label="${name}">${list.map(([k, t]) => `<button type="button" ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
-    p.innerHTML = '<h3>外觀</h3>' + seg('版面', LAYOUTS, isMac() ? 'mac' : 'classic', 'data-layout-k') + seg('主題', THEMES, curTheme(), 'data-theme-k') +
-      '<p>版面和主題分開選，可以自由搭配；主題只換顏色。列印照舊用經典的樣子。記在這個瀏覽器。</p>';
+    p.innerHTML = '<h3>外觀</h3>' + seg('版面', LAYOUTS, isMac() ? 'mac' : 'classic', 'data-layout-k') +
+      seg('庫存分析', [['new', '新的'], ['old', '舊的']], kcOldNow() ? 'old' : 'new', 'data-kcold-k').replace('<div class="row">', '<div class="row kcrow">') + seg('主題', THEMES, curTheme(), 'data-theme-k') +
+      '<p>版面和主題分開選，可以自由搭配；主題只換顏色。庫存分析：新的＝今天要處理、左邊清單右邊詳細；舊的＝以前的卡片。列印照舊用經典的樣子。記在這個瀏覽器。</p>';
     document.body.appendChild(p);
     lookPop = { el: p, anchor };
     anchor.setAttribute('aria-expanded', 'true');
@@ -630,7 +639,7 @@ const GCQ = (() => {
     const sh = sheet({ title: '全部分頁' });
     sh.body.innerHTML = '<div class="moresheet">' + NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}</button>`).join('') + '</div>' + layoutRow() + themeRow();
     sh.body.addEventListener('click', e => {
-      if (e.target.closest('[data-theme-k], [data-layout-k]')) { lookClick(e); return; }
+      if (e.target.closest('[data-theme-k], [data-layout-k], [data-kcold-k]')) { lookClick(e); return; }
       const b = e.target.closest('button[data-v]'); if (b) { closeSheet(); go(b.dataset.v, {}); }
     });
   }
