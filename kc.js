@@ -52,8 +52,28 @@
     if (b.pay) h += `<span class="bchip p-${esc(b.pay)}">${esc(b.payT)}</span>`;
     if (b.truck === 'wait') h += '<span class="bchip w">車還沒定</span>';
     if (b.mate) h += `<span class="bchip m-${esc(b.mtone || 'blue')}">${esc(b.mate)}</span>`;
+    if (b.wh && !b.whOK) h += `<span class="bchip whk" title="訂單的庫別要確認（打開訂單詳細看別的倉的明細）">${esc(b.wh)}</span>`; // 1.7.0（倉庫工具 1.19.0）
     return h;
   }
+  // 1.7.0（倉庫工具 1.19.0）訂單要確認：一句話、別的倉的明細（最多 5 筆）、費用。查詢網頁只能看（業務確認過了在倉庫電腦按）
+  function whStateHTML(c) {
+    if (c.ack) return `<div class="whs ok">✓ ${esc(c.ackT)}：${esc(c.t)}</div>`;
+    if (c.ackx) return `<div class="whs">⚠ ${esc(c.t)}（業務確認過以後內容又改了）</div>`;
+    return `<div class="whs">⚠ ${esc(c.t)}</div>`;
+  }
+  function whLinesHTML(c) {
+    let h = '';
+    const o = c.other || [];
+    if (o.length) {
+      h += `<div class="whh t2 small">${(c.why || []).includes('rev') ? '明細（都不在高成倉）' : '同一張單別的倉的明細（高成倉不用備）'}</div>`;
+      h += o.slice(0, 5).map(l => `<span class="ln whl"><span class="whw">${esc(l.w)}</span> ${spWD(l.s || '')} <b>${esc(String(l.q))}</b> ${esc(l.u || '')}${l.d ? ` <span class="t2">預交 ${esc(l.d)}</span>` : ''}</span>`).join('');
+      if (o.length > 5) h += `<span class="ln t2">……還有 ${o.length - 5} 筆</span>`;
+    }
+    if ((c.fees || []).length) h += `<div class="whf t2 small">費用：${c.fees.map(f => esc(f.n) + '（' + esc(f.note || '') + '）').join('、')}</div>`;
+    return h;
+  }
+  // 客戶名稱帶客戶代號、統一編號（右鍵、手機長按：複製）
+  const custAttr = hd => (hd && (hd.code || hd.tax) ? ` data-cc="${esc(hd.c || '')}" data-code="${esc(hd.code || '')}" data-tax="${esc(hd.tax || '')}"` : '');
   const pcHTML = r => (r.smp ? `<span class="ksmp" title="專案代號：${esc(r.pc)}（樣品列，記得備樣品）">${esc(r.pc || '樣品')}</span>` : r.pc ? `<span class="kpc" title="專案代號">${esc(r.pc)}</span>` : '');
   // 今天、下一個上班日要出但車還沒定（收貨人二只寫「載貨-」）
   // 1.6.1 新的「今天要處理」不提定車（使用者：定不定車不影響出貨；網頁版一樣）
@@ -63,7 +83,7 @@
     const hd = r.hd, b = hd.b || {};
     let h = `<span class="ono">${esc(hd.o)}</span>`;
     if (hd.unc) h += '<span class="badge b-amber">待確認</span>';
-    if (hd.c) h += `<b class="ocu">${esc(hd.c)}</b>`;
+    if (hd.c) h += `<b class="ocu"${custAttr(hd)}>${esc(hd.c)}</b>`;
     if (hd.p) h += `<span class="opr t2"${hd.pf ? ` title="${esc(hd.pf)}"` : ''}>｜${esc(hd.p)}</span>`;
     if (b.pc) h += `<span class="kpc" title="專案代號（整張單都一樣）">${esc(b.pc)}</span>`;
     h += stripHTML(b) + chipsHTML(b);
@@ -84,7 +104,7 @@
     const h = w.head || {};
     const chips = (h.chips || []).map(c => `<span class="pill ${c.lv === 'ok' ? '' : ''}"><span class="dot ${c.lv === 'ok' ? 'ok' : c.lv === 'warn' ? 'warn' : 'bad'}"></span>${esc(c.text)}</span>`).join('');
     const sk = (h.skipped || []).length;
-    return `<div class="pills kchead">${chips}<span class="pill">${esc(h.info || '')}</span>${sk ? `<button type="button" class="pill lnkpill" data-a="skipped">沒納入 ${sk} 筆 ›</button>` : ''}</div>`;
+    return `<div class="pills kchead">${chips}<span class="pill"${h.whInfo ? ` title="${esc(h.whInfo)}"` : ''}>${esc(h.info || '')}</span>${sk ? `<button type="button" class="pill lnkpill" data-a="skipped">沒納入 ${sk} 筆 ›</button>` : ''}</div>`;
   }
   function tabsHTML(w) {
     return '<div class="ktabs" role="tablist">' + visTabs(w).map(t => `<button type="button" role="tab" data-tab="${t.key}" class="${w.tab === t.key ? 'on' : ''}">${esc(t.label)}${t.n ? `<span class="badge ${TABTONE[t.tone] || 'b-gray'}">${esc(t.n)}</span>` : ''}</button>`).join('') + '</div>';
@@ -454,7 +474,7 @@
     const q = (ws.filter || {}).q || '';
     const dateH = `<span class="dt${r0.past ? ' c-r' : r0.nod ? ' c-m' : ''}">${esc(m.d || v(r0, 'date'))}</span>${dayTag(m.dd)}`;
     let h = `<div class="mo2${run.some(r => r.ins) ? ' ins' : ''}" data-oi="${r0.i}" role="button" tabindex="0">`;
-    h += `<div class="r1"><b class="ono">${hiM(hd.o, q)}</b>${hd.c ? `<b class="ocu">${hiM(hd.c, q)}</b>` : ''}${L.kind === 'cust' || (g && g.over) ? dateH : ''}${hd.unc ? '<span class="badge b-amber">待確認</span>' : ''}</div>`;
+    h += `<div class="r1"><b class="ono">${hiM(hd.o, q)}</b>${hd.c ? `<b class="ocu"${custAttr(hd)}>${hiM(hd.c, q)}</b>` : ''}${L.kind === 'cust' || (g && g.over) ? dateH : ''}${hd.unc ? '<span class="badge b-amber">待確認</span>' : ''}</div>`;
     // 工程：一行（簡稱）；搜尋的字只在全名裡，就寫全名（和以前的卡片一樣）；「卡片上顯示」關掉工程就不寫
     if (showProj() && (hd.p || hd.pf || b.pc)) {
       const qk = skey(q);
@@ -1024,7 +1044,7 @@
     const ship = (d.mates || []).filter(m => !m.dup).length;
     let h = '<div class="kord">';
     if (back) h += `<button type="button" class="lnk oback" data-o="back">${esc(back.label)}</button>`;
-    h += `<div class="oh">${esc([d.order, d.cust].filter(Boolean).join('　'))}</div>`;
+    h += `<div class="oh">${esc(d.order || '')}${d.order && d.cust ? '　' : ''}<span${custAttr({ c: d.cust, code: d.code, tax: d.tax })}>${esc(d.cust || '')}</span></div>`;
     if (d.proj) h += `<div class="t2">${esc(d.proj)}</div>`;
     const meta = [];
     if (d.sales) meta.push('業務 ' + d.sales);
@@ -1036,6 +1056,7 @@
     if (bb.pay === 'red') h += `<div class="opay red">${IC.pay.red}<div><b>匯款後出貨：還沒寫「已匯款」，出貨前先確認匯款</b><div class="small t2">業務在其他備註寫「已匯款」或「日期＋匯款＋金額」後，紅框會自動解除。</div></div></div>`;
     if (bb.pay === 'green') h += `<div class="opay green">${IC.pay.green}<div><b>${esc(bb.payT)}：可以出</b><div class="small t2">${bb.payWas ? '原本寫「匯款後出貨」，備註也寫了已匯款，紅框自動解除。' : '其他備註寫了已匯款。'}</div></div></div>`;
     if (bb.pay === 'amber') h += `<div class="opay amber">${IC.pay.amber}<div><b>隨貨收款</b><div class="small t2">司機或客人來載的時候收款（順收款、隨貨付款、現金付款、載貨付期票），不擋出貨。</div></div></div>`;
+    if (d.wh && d.wh.flag) h += `<div class="owh${d.wh.ack ? ' ok' : ''}"><div class="owhb"><b>${d.wh.ack ? '訂單的庫別：業務確認過了' : '訂單要確認（訂單的庫別）'}</b><span class="grow"></span><button type="button" class="btn sm" data-o="whAsk">問業務</button></div>${whStateHTML(d.wh)}${whLinesHTML(d.wh)}</div>`; // 1.7.0
     if (bb.truck === 'wait') h += `<div class="opay wait">${IC.truck.wait}<div><b>車還沒定</b><div class="small t2">收貨人二只寫「${esc(((d.r2 || [])[0] || {}).raw || '載貨-')}」：業務還沒拿到車牌、司機，拿到會補上（補上會出現在最上面的「還沒看過」）。可以先問業務。</div></div></div>`;
     if (d.pc) h += `<div class="small t2">專案代號 <span class="kpc">${esc(d.pc)}</span></div>`;
     const tags = [];
@@ -1064,6 +1085,7 @@
         `<span class="t2 kg">${esc(l.kg)}</span><b class="${l.tone === 'short' ? 'c-r' : l.tone === 'hold' ? 'c-m' : 'c-g'}">${esc(st)}</b></div>`;
     }
     h += '</div><p class="small t3">點品項看那個規格的可接單。</p>';
+    if (d.wh && !d.wh.flag && (d.wh.fees || []).length) h += `<p class="small t3 whi">別的倉、費用：這張單還有 ${d.wh.fees.map(f => esc(f.n) + '（' + esc(f.note || '') + '）').join('、')}</p>`; // 1.7.0
     if ((d.hist || []).length) { // 1.3.0 這張單的變更紀錄（資料包帶的最近 30 天）
       h += `<div class="olbl t3">這張單的變更紀錄（最近 30 天 ${d.hist.length} 筆，新的在上面）</div><div class="card ohist">`;
       for (const e of d.hist) {
@@ -1074,7 +1096,8 @@
       h += '</div>';
     }
     h += `<div class="btnrow obtns"><button type="button" class="btn" data-o="contacts"${d.contacts ? '' : ' disabled'}>${GCQ.ICO.cpy}複製聯絡人</button>` +
-      `<button type="button" class="btn line" data-o="line">${GCQ.ICO.cpy}複製這張訂單（LINE）</button><button type="button" class="btn" data-o="no">複製訂單號</button></div></div>`;
+      `<button type="button" class="btn line" data-o="line">${GCQ.ICO.cpy}複製這張訂單（LINE）</button><button type="button" class="btn" data-o="no">複製訂單號</button>` +
+      (d.code ? `<button type="button" class="btn" data-o="code">複製客戶代號</button>` : '') + (d.tax ? `<button type="button" class="btn" data-o="tax">複製統一編號</button>` : '') + '</div></div>'; // 1.7.0 手機沒有右鍵
     sh.body.innerHTML = h;
     sh.body.addEventListener('click', async e => {
       const b = e.target.closest('[data-o]');
@@ -1085,6 +1108,9 @@
         case 'line': copyLine(d.line, '這張訂單的出貨訊息'); return;
         case 'mates': copyLine(d.mline, `同車 ${ship + 1} 張訂單的出貨訊息`); return;
         case 'no': if (await copyText(d.order)) toast('已複製「' + d.order + '」。'); return;
+        case 'code': if (await copyText(d.code)) toast('已複製客戶代號 ' + d.code + '。'); return; // 1.7.0
+        case 'tax': if (await copyText(d.tax)) toast('已複製統一編號 ' + d.tax + '。'); return;
+        case 'whAsk': if (d.wh && await copyText(d.wh.ask)) toast('已複製問業務的文字，貼到 LINE 傳給業務。'); return;
         case 'mate': orderSheet(+b.dataset.v, { label: '‹ 回 ' + d.order + ' ' + d.cust, fn: () => orderSheet(i, back) }); return;
         case 'spec': GCQ.closeSheet(); apply({ op: 'gotoSpec', spec: b.dataset.v }); return;
         case 'contact': {
@@ -1100,7 +1126,8 @@
   }
   // 1.3.0 變更紀錄（倉庫電腦每次載入新的匯出檔比出來的變化；資料包帶最近 30 天）：搜尋、期間、種類、匯出 Excel
   // 1.4.0 結案（從客戶訂單檔消失）倉庫電腦對過銷貨單：e.r＝出完貨、部分出貨、結案沒出貨、待對
-  const KCLS = { 收貨人一: 'b-amber', 收貨人二: 'b-amber', 其他備註: 'b-amber', 出貨地: 'b-amber', 專案代號: 'b-amber', 交期: 'b-blue', 數量: 'b-blue', 新訂單: 'b-green', 結案: 'b-gray', 確認: 'b-green', 出完貨: 'b-green', 部分出貨: 'b-blue', 結案沒出貨: 'b-amber', 待對: 'b-gray' };
+  const KCLS = { 收貨人一: 'b-amber', 收貨人二: 'b-amber', 其他備註: 'b-amber', 出貨地: 'b-amber', 專案代號: 'b-amber', 交期: 'b-blue', 數量: 'b-blue', 新訂單: 'b-green', 結案: 'b-gray', 確認: 'b-green', 出完貨: 'b-green', 部分出貨: 'b-blue', 結案沒出貨: 'b-amber', 待對: 'b-gray',
+    要確認: 'b-amber', 不用確認: 'b-green', 改庫別: 'b-blue', 業務確認過: 'b-green' }; // 1.7.0（倉庫工具 1.19.0）訂單庫別
   function chgSheet(pre) {
     const qy = Object.assign({ q: '', days: 30, kind: '' }, pre || {});
     const sh = GCQ.sheet({ title: '變更紀錄（最近 30 天）' });
@@ -1180,6 +1207,7 @@
           if (c.kind !== 'today') ordH += '・<span class="nw">' + esc(c.when) + '</span>'; // 「逾期 2 天」不拆開
           const tags = [tag(c.st, c.tone === 'short' ? 'red' : c.tone === 'hold' ? 'amber' : 'green')];
           if (c.unconf) tags.push(tag('待確認', 'amber'));
+          if (c.wh) tags.push(tag(c.wh, 'amber')); // 1.7.0 訂單的庫別要確認
           const ms = c.mates || [];
           if (ms.length) {
             const nums = ms.slice(0, 3).map(x => x.order).join('、') + (ms.length > 3 ? ' 等 ' + ms.length + ' 張' : '');
@@ -1187,7 +1215,7 @@
           }
           if ((c.chg || []).length) tags.push(tag(c.chg.join('、') + '改過', 'amber')); // 收貨人、備註 3 天內改過
           for (const f of c.flags || []) tags.push(tag(f.t, f.c, f.id));
-          h += `<div class="mcard pkcard${qq ? ' hit' : ''}" role="button" tabindex="0" data-i="${c.i}" data-order="${esc(c.order)}">` +
+          h += `<div class="mcard pkcard${qq ? ' hit' : ''}" role="button" tabindex="0" data-i="${c.i}" data-order="${esc(c.order)}"${custAttr({ c: c.cust, code: c.code, tax: c.tax })}>` +
             (c.plate ? `<div class="pkplate">${esc(c.plate)}${c.more ? ` 等 ${c.more + 1} 台` : ''}</div>` : c.wait ? '<div class="pkplate none wait">車還沒定</div>' // 1.3.0 收貨人二只寫「載貨-」
               : `<div class="pkplate none">${c.from === 'recv2' ? '車牌沒填' : '載貨人沒填'}</div>`) +
             (who.trim() || ph ? `<div class="pkwho">${esc(who.trim())}${ph ? '　' + ph : ''}</div>` : '') +
@@ -1362,11 +1390,12 @@
         <div class="k2">${(d.l || []).map(l => `<span class="ln">${spWD(l.s)} <b>${esc(l.q)}</b></span>`).join('')}</div>
         ${d.mb ? `<div class="k3"><span class="small c-a">${esc(d.why || '')}</span></div>` : ''}</div>`;
     }
-    const hd = it.hd || {}, b = hd.b || {};
+    const hd = it.hd || {}, b = hd.b || {}, ck = it.chk;
     const who = [b.who ? `<b>${esc(b.who)}</b>` : '', ...(b.extra || []).map(x => esc(x))].filter(Boolean).join('　');
-    return `<div class="kit${it.late ? ' late' : ''}"><div class="k1"><span class="dt${it.late ? ' c-r' : ''}">${esc(it.d)}${it.ago ? `<span class="t2">・${esc(it.ago)}</span>` : ''}</span><b>${esc(hd.c || '')}</b><button type="button" class="lnk" data-a="chgOrder" data-v="${it.i}">${esc(hd.o || '')}</button>${hd.p ? `<span class="t2">｜${esc(hd.p)}</span>` : ''}</div>
-      <div class="k1b">${stripHTML(b)}${chipsHTML(b)}${who ? `<span class="who">${who}</span>` : ''}${hd.s ? `<span class="t2">業務 ${esc(hd.s)}</span>` : ''}</div>
-      <div class="k2">${(it.l || []).map(l => `<span class="ln">${spWD(l.s)} <b>${esc(l.q)}</b>${l.kg ? `<span class="t2">（${esc(l.kg)}）</span>` : ''} <span class="${l.t === 'short' ? 'c-r' : l.t === 'ok' ? 'c-g' : 't2'}">${esc(l.st)}</span></span>`).join('')}</div>
+    const ono = it.i >= 0 ? `<button type="button" class="lnk" data-a="chgOrder" data-v="${it.i}">${esc(hd.o || '')}</button>` : `<span class="t2">${esc(hd.o || '')}</span>`;
+    return `<div class="kit${it.late ? ' late' : ''}${ck && ck.ack ? ' acked' : ''}"><div class="k1"><span class="dt${it.late ? ' c-r' : ''}">${esc(it.d)}${it.ago ? `<span class="t2">・${esc(it.ago)}</span>` : ''}</span><b${custAttr(hd)}>${esc(hd.c || '')}</b>${ono}${hd.p ? `<span class="t2">｜${esc(hd.p)}</span>` : ''}</div>
+      <div class="k1b">${stripHTML(b)}${chipsHTML(b)}${who ? `<span class="who">${who}</span>` : ''}${hd.s ? `<span class="t2">業務 ${esc(hd.s)}</span>` : ''}</div>${ck ? whStateHTML(ck) : ''}
+      <div class="k2">${(it.l || []).map(l => `<span class="ln">${spWD(l.s)} <b>${esc(l.q)}</b>${l.kg ? `<span class="t2">（${esc(l.kg)}）</span>` : ''} <span class="${l.t === 'short' ? 'c-r' : l.t === 'ok' ? 'c-g' : 't2'}">${esc(l.st)}</span></span>`).join('')}${ck ? whLinesHTML(ck) : ''}</div>
       <div class="k3"><button type="button" class="btn sm" data-a="ask" data-v="${ix}">問業務</button>${it.short && it.spec ? `<button type="button" class="btn sm" data-a="gotoSpec" data-v="${esc(it.spec)}">看可接單</button>` : ''}</div></div>`;
   }
 
@@ -1626,6 +1655,8 @@
         if (e.key === 'Enter' && GCQ.phone() && !GCQ.isComposing(e)) { filterNow(); e.target.blur(); } // 手機：按「搜尋」收鍵盤
       });
       el.addEventListener('contextmenu', e => {
+        const cc = e.target.closest('[data-code],[data-tax]'); // 1.7.0 客戶名稱：複製客戶、客戶代號、統一編號
+        if (cc && !e.target.closest('tr[data-i]')) { e.preventDefault(); custMenu(cc, e.clientX, e.clientY); return; }
         const tr = e.target.closest('tr[data-i]');
         if (!tr) return;
         e.preventDefault();
@@ -1637,10 +1668,30 @@
         const no = f ? orderOfRow(f.g, f.r, L) : '';
         const items = [['訂單詳細（收貨人、備註）', () => orderSheet(i)], null, ['複製這一列', async () => { if (await copyText(text)) toast('已複製這一列。'); }]];
         if (no) items.push(['複製完整訂單號', async () => { if (await copyText(no)) toast('已複製「' + no + '」。'); }]);
+        const fr = f && f.r; // 1.7.0 客戶代號、統一編號
+        if (fr && fr.code) items.push(['複製客戶代號「' + fr.code + '」', async () => { if (await copyText(fr.code)) toast('已複製客戶代號 ' + fr.code + '。'); }]);
+        if (fr && fr.tax) items.push(['複製統一編號「' + fr.tax + '」', async () => { if (await copyText(fr.tax)) toast('已複製統一編號 ' + fr.tax + '。'); }]);
         items.push(['看這個規格的可接單', () => apply({ op: 'gotoSpec', spec: tr.dataset.spec })]);
         GCQ.grid.menu(e.clientX, e.clientY, items);
       });
     }
+  });
+  // 1.7.0（倉庫工具 1.19.0）客戶名稱的小選單：複製客戶、客戶代號、統一編號
+  function custMenu(el, x, y) {
+    const c = el.dataset.cc || el.textContent.trim(), code = el.dataset.code || '', tax = el.dataset.tax || '';
+    const items = [];
+    if (c) items.push(['複製客戶「' + GCQ.grid.copyPreview(c, 16) + '」', async () => { if (await copyText(c)) toast('已複製「' + c + '」。'); }]);
+    if (code) items.push(['複製客戶代號「' + code + '」', async () => { if (await copyText(code)) toast('已複製客戶代號 ' + code + '。'); }]);
+    if (tax) items.push(['複製統一編號「' + tax + '」', async () => { if (await copyText(tax)) toast('已複製統一編號 ' + tax + '。'); }]);
+    if (items.length) GCQ.grid.menu(x, y, items);
+  }
+  // 對話框、拉出來的頁（訂單詳細、取貨看板）不在 el 裡：掛在 document
+  document.addEventListener('contextmenu', e => {
+    if (e.defaultPrevented) return; // 清單、表格自己處理過了
+    const cc = e.target.closest && e.target.closest('.sheet [data-code], .sheet [data-tax]');
+    if (!cc) return;
+    e.preventDefault();
+    custMenu(cc, e.clientX, e.clientY);
   });
   // 1.3.0 方案二：一列那張單的抬頭（同一張單的列接在有抬頭的那一列後面）
   function headOfRow(g, r) {

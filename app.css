@@ -728,3 +728,19 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
     content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2));
     left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
 }
+
+/* 1.7.0（倉庫工具 1.19.0）訂單庫別檢查：抬頭的小標籤、今天要處理「訂單要確認」、訂單詳細最上面的框（查詢網頁只能看）。
+   防版面變亂：只有要確認的單才有；業務確認過了就收起來（清單上不標、排最後、淡一點） */
+.bchip.whk { background: var(--amber-t); color: var(--amber); }
+.kit .whs, .owh .whs { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--amber); }
+.kit .whs.ok, .owh .whs.ok { color: var(--green); }
+.kit .whh, .owh .whh { margin-top: 6px; }
+.whl .whw { display: inline-block; min-width: 4.2em; font-weight: 700; }
+.kit .whf, .owh .whf { margin-top: 4px; }
+.kit.acked { background: #F7F9FB; }
+.kit.acked .ln { color: #5B6470; }
+.owh { margin-top: 8px; border-radius: 10px; padding: 10px 12px; background: #FFFBF0; border: 1px solid #E0A63B; }
+.owh.ok { background: #E6F4EC; border-color: #9FD3B5; }
+.owh .owhb { display: flex; align-items: center; gap: 8px; }
+.owh .ln { display: block; }
+.whi { margin-top: 8px; }

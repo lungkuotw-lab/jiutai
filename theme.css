@@ -314,6 +314,13 @@ html[data-theme="refined"] .cntw .lnk { border: 0; background: none; color: var(
 html[data-theme="refined"] .cntbar { background: #FFFFFF; border: 1px solid var(--line3); box-shadow: 0 -4px 14px rgba(15, 23, 42,.10) }
 html[data-theme="refined"] .cntq { background: var(--amber-t); color: var(--amber) }
 html[data-theme="refined"] .pill.red { color: var(--red) }
+html[data-theme="refined"] .bchip.whk { background: var(--amber-t); color: var(--amber) }
+html[data-theme="refined"] .kit .whs, html[data-theme="refined"] .owh .whs { color: var(--amber) }
+html[data-theme="refined"] .kit .whs.ok, html[data-theme="refined"] .owh .whs.ok { color: var(--green) }
+html[data-theme="refined"] .kit.acked { background: #F8FAFC }
+html[data-theme="refined"] .kit.acked .ln { color: #475569 }
+html[data-theme="refined"] .owh { background: #FEF3C7; border: 1px solid #B45309 }
+html[data-theme="refined"] .owh.ok { background: #F0FDF4; border-color: #BBF7D0 }
 html[data-theme="refined"] .iv { --paper: #F1F5F9; --card: #FFFFFF; --ink: #0F172A; --muted: #475569; --line: #CBD5E1; --carbon: #1E3A5F; --carbon-soft: #EFF6FF; --stamp: #B91C1C; --warn: #B45309; --warn-bg: #FEF3C7; --warn-line: #B45309; --form-line: #334155; --focus: #2563EB; --navy: #1E3A5F }
 html[data-theme="refined"] .iv .muted { color: var(--muted) }
 html[data-theme="refined"] .iv .btn.primary { background: var(--carbon); border-color: var(--carbon); color: #FFFFFF }
@@ -683,6 +690,13 @@ html[data-theme="signal"] .cntw .lnk { border: 0; background: none; color: var(-
 html[data-theme="signal"] .cntbar { background: #FFFFFF; border: 1px solid var(--line3); box-shadow: 0 -4px 14px rgba(15, 23, 42,.10) }
 html[data-theme="signal"] .cntq { background: var(--amber-t); color: var(--amber) }
 html[data-theme="signal"] .pill.red { color: var(--red) }
+html[data-theme="signal"] .bchip.whk { background: var(--amber-t); color: var(--amber) }
+html[data-theme="signal"] .kit .whs, html[data-theme="signal"] .owh .whs { color: var(--amber) }
+html[data-theme="signal"] .kit .whs.ok, html[data-theme="signal"] .owh .whs.ok { color: var(--green) }
+html[data-theme="signal"] .kit.acked { background: #F8FAFC }
+html[data-theme="signal"] .kit.acked .ln { color: #475569 }
+html[data-theme="signal"] .owh { background: #FEF3C7; border: 1px solid #B45309 }
+html[data-theme="signal"] .owh.ok { background: #FFFFFF; border-color: #E2E8F0 }
 html[data-theme="signal"] .iv { --paper: #F1F5F9; --card: #FFFFFF; --ink: #0F172A; --muted: #475569; --line: #CBD5E1; --carbon: #1E3A5F; --carbon-soft: #EFF6FF; --stamp: #B91C1C; --warn: #B45309; --warn-bg: #FEF3C7; --warn-line: #B45309; --form-line: #334155; --focus: #2563EB; --navy: #1E3A5F }
 html[data-theme="signal"] .iv .muted { color: var(--muted) }
 html[data-theme="signal"] .iv .btn.primary { background: var(--carbon); border-color: var(--carbon); color: #FFFFFF }
