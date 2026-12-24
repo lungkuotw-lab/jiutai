@@ -194,7 +194,7 @@
 .kmd .kmle { padding: 8px 12px; margin: 0; }
 .kmd .kmi { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; border: 0; border-radius: 10px; background: transparent; padding: 7px 10px; color: var(--ink); font: inherit; cursor: pointer; }
 .kmd .kmi:hover { background: #EEF2F7; }
-.kmd .kmi .t1, .kmd .kmi .t2 { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; }
+.kmd .kmi > .t1, .kmd .kmi > .t2 { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; } /* 1.7.1 只管直接的兩行：右邊的重量也有 t2，以前跟著變成一整行寬，把客戶名擠成兩行 */
 .kmd .kmi .t1 b { font-size: 15.5px; overflow-wrap: anywhere; min-width: 0; }
 .kmd .kmi .t2 { font-size: 13px; color: var(--ink2); }
 .kmd .kmi .t2 .s { min-width: 0; overflow-wrap: anywhere; }
@@ -235,6 +235,12 @@
 .kmd .kdask { background: #F2F7F4; }
 .kmd .kdreq .grow, .kmd .kdask .grow { flex: 1; }
 .kmd .kdtab { margin: 0; }
+/* 1.7.1 位子不夠時（筆電）：每一格的空白收小；還是放不下才左右捲，依規格的「狀態」黏在右邊一直看得到 */
+.krows.tight th, .krows.tight td { padding-left: 5px; padding-right: 5px; }
+.krows.tight td .sl { display: block; font-size: 12.5px; }
+.krows.two td .ln2 { display: block; } .krows.two td .ln2 i { display: none; }
+.kmd .kdtab.k-spec .krows th:last-child, .kmd .kdtab.k-spec .krows td:last-child { position: sticky; right: 0; }
+.kmd .kdtab.k-spec .krows tr:not(.ins) td:last-child { background: #fff; }
 .kmd .kduse h3, .kmd .kdsec h3 { margin: 2px 0 6px; font-size: 16px; }
 .kmd .kduse h3 .t2, .kmd .kdsec h3 .t2 { font-size: 13px; font-weight: 400; margin-left: 8px; }
 .kmd .kdsec.bad h3 { color: #C62828; }

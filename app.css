@@ -354,6 +354,7 @@ mark { background: #FFE58F; color: inherit; padding: 0 1px; border-radius: 2px; 
 .krows input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--pri); }
 /* 1.2.1 電腦版訂單表：固定欄寬（每一組一樣、上下對齊）；短欄一行，放不下「…」；工程最多兩行；規格在「*」斷行 */
 .krows.kfix { table-layout: fixed; }
+.krows .ln2 i { font-style: normal; } /* 1.7.1 狀態後面的「‧逾期 N 天」「‧待確認」 */
 .krows.kfix td.nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .krows.kfix td.spw { overflow-wrap: anywhere; }
 .krows.kfix td.wrapb { overflow: hidden; }

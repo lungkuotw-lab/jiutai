@@ -765,6 +765,11 @@ html[data-theme="refined"] .otag.o-amber.dep, html[data-theme="refined"] .badge.
 html[data-theme="refined"] .bi[aria-label="付款：匯款後出貨"] rect { fill: #6D28D9; }
 html[data-theme="refined"] .bi[aria-label="付款：隨貨收款"] rect { fill: #F3E8FF; stroke: #6D28D9; }
 html[data-theme="refined"] .bi[aria-label="付款：隨貨收款"] circle { stroke: #6D28D9; }
+html[data-theme="refined"] .otag.o-red.dep, html[data-theme="refined"] .badge.b-red.dep, html[data-theme="refined"] .sg-red.dep, html[data-theme="refined"] .sg-amber.dep { background: #F3E8FF; color: #6D28D9; }
+html[data-theme="refined"] .kmd .kmi.cat.c-red[data-v="over"]:not(.zero):not(.on) { box-shadow: inset 3px 0 0 #B45309; }
+html[data-theme="refined"] .kmd .kmi.cat.c-red[data-v="over"]:not(.zero):not(.on) .cn { color: #B45309; }
+html[data-theme="refined"] .c-r.past, html[data-theme="refined"] .c-late { color: #B45309; }
+html[data-theme="refined"] .kmd .kit.late { background: #FFFDF5; }
 html[data-theme="refined"] { --bar: #1E293B; --blue: #1E40AF; }
 html[data-theme="refined"] .gsearch input::placeholder { color: #94A3B8; }
 html[data-theme="refined"] .btn.line { border-color: #1E3A5F; color: #1E3A5F; }
@@ -790,6 +795,11 @@ html[data-theme="signal"] .otag.o-amber.dep, html[data-theme="signal"] .badge.b-
 html[data-theme="signal"] .bi[aria-label="付款：匯款後出貨"] rect { fill: #6D28D9; }
 html[data-theme="signal"] .bi[aria-label="付款：隨貨收款"] rect { fill: #F3E8FF; stroke: #6D28D9; }
 html[data-theme="signal"] .bi[aria-label="付款：隨貨收款"] circle { stroke: #6D28D9; }
+html[data-theme="signal"] .otag.o-red.dep, html[data-theme="signal"] .badge.b-red.dep, html[data-theme="signal"] .sg-red.dep, html[data-theme="signal"] .sg-amber.dep { background: #F3E8FF; color: #6D28D9; }
+html[data-theme="signal"] .kmd .kmi.cat.c-red[data-v="over"]:not(.zero):not(.on) { box-shadow: inset 3px 0 0 #B45309; }
+html[data-theme="signal"] .kmd .kmi.cat.c-red[data-v="over"]:not(.zero):not(.on) .cn { color: #B45309; }
+html[data-theme="signal"] .c-r.past, html[data-theme="signal"] .c-late { color: #B45309; }
+html[data-theme="signal"] .kmd .kit.late { background: #FFFDF5; }
 html[data-theme="signal"] { --bar: #1E293B; --blue: #1E40AF; }
 html[data-theme="signal"] .gsearch input::placeholder { color: #94A3B8; }
 html[data-theme="signal"] .btn.line { border-color: #1E3A5F; color: #1E3A5F; }

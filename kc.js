@@ -162,7 +162,7 @@
     const od = kind === 'date' && g && g.over && si >= 0 && cols.some(c => c.k === 'cust') ? OVERDUE.exec(r.c[si] || '') : null;
     const cells = cols.map((c, i) => {
       let cls = ['al', 'ac', 'ar'][c.a] || 'al';
-      if (c.k === 'date' && r.past) cls += ' c-r'; else if (c.k === 'date' && r.nod) cls += ' c-m';
+      if (c.k === 'date' && r.past) cls += ' c-r past'; else if (c.k === 'date' && r.nod) cls += ' c-m'; // 1.7.1 past：逾期的日期，收斂起琥珀
       if (c.k === 'gap' && r.gap) cls += ' c-r b';
       if (c.k === 'after' && r.zero) cls += ' c-s';
       if (c.k === 'status') cls += r.tone === 'short' ? ' c-r b' : r.tone === 'hold' ? ' c-m b sth' : ' c-g';
@@ -180,11 +180,14 @@
         if (c.k === 'cust' || c.k === 'sales' || c.k === 'status') title = title || text; // 這幾欄特別長時會「…」，滑鼠停著看全文
       }
       if (od && c.k === 'status') { v = esc(text.replace(OVERDUE, '')); title = text; }
+      else if (c.k === 'status') v = v.replace(/‧([^‧<]+)/g, (m, t) => `<span class="${t.startsWith('逾期') ? 'c-late ' : ''}ln2"><i>‧</i>${t}</span>`); // 1.7.1 「可出‧逾期 5 天」：逾期收斂起琥珀；位子不夠時換到下一行（.tight.two）
       if (od && c.k === 'cust') v += ` <span class="badge b-red od">逾期 ${od[1]} 天</span>`;
       if (c.k === 'ready') v = `<span class="badge ${READY[r.rt] || 'b-gray'}${r.rt === 'hold' ? ' rh' : ''}${r.h ? ' man' : ''}">${v}</span>`; // 1.1.0 備妥（倉庫電腦設的；這裡只能看）；1.4.0 rh＝未備妥（收斂、高訊號是紅）
       if (c.k === 'order' && kind === 'spec') v += statusTags(r); // 1.3.0 紅框、同車（依客戶、交期的在訂單抬頭）；1.4.0 依規格的跟在訂單後面，狀態欄只放可出、缺 N、逾期 N 天
       if (XKEYS.has(c.k)) { v = `<div class="clamp2">${esc(text)}</div>`; title = text; cls = cls.replace(' nw', ''); } // 1.3.0 多顯示的欄位：最多兩行
       if (c.k === 'order' && r.unc) v += ' <span class="badge b-amber">待確認</span>';
+      if (c.k === 'cust' && r.sl) v += `<span class="sl t2">${esc(r.sl)}</span>`; // 1.7.1 位子不夠：業務寫在客戶下面、重量寫在未交下面
+      if (c.k === 'qty' && r.wl) v += `<span class="sl t2">${esc(r.wl)}</span>`;
       return `<td class="${cls}"${title ? ` title="${esc(title)}"` : ''}>${v}</td>`;
     }).join('');
     const chk = ui.line ? `<td class="ck"><input type="checkbox" data-i="${r.i}"${ui.sel.has(r.i) ? ' checked' : ''} aria-label="勾選這筆"></td>` : '';
@@ -194,7 +197,7 @@
   // 欄寬：短欄量每一格的字有多寬（和畫面同一個字型），取最大的；規格也量（放得下就一行，不夠才在「*」斷行），
   // 工程分剩下的寬度（最多兩行）。所有組共用同一份，上下對齊。視窗太窄時表格在框裡左右捲，不把短欄擠成兩行。
   let measureCtx = null;
-  function colPlan(L, boxW) {
+  function colPlan(L, boxW, tight, chips) { // 1.7.1 chips：訂單號那一欄至少放得下一個小標籤（新的 Mac 風；標籤排到下一行才不會被切掉）
     const flex = FLEX[L.kind] || [];
     if (!measureCtx) { try { measureCtx = document.createElement('canvas').getContext('2d'); } catch (e) { measureCtx = null; } }
     const fam = getComputedStyle(document.body).fontFamily;
@@ -204,7 +207,7 @@
       return measureCtx.measureText(String(t || '')).width;
     };
     const badge = t => tw(t, 12, true) + 16; // .badge：12px 粗體＋左右 7px
-    const PAD = 24; // 左右各 10px＋一點餘裕
+    const PAD = tight ? 13 : 24; // 左右各 10px（1.7.1 位子不夠時 5px）＋一點餘裕
     const w = L.cols.map(c => Math.ceil(tw(c.t, 13, true) + PAD));
     const extra = L.cols.map(() => 0); // 後面標籤要多的寬度（待確認、逾期 N 天）
     let projMax = 0; // 工程最長的那個一行要多寬
@@ -216,9 +219,12 @@
         const t = r.c[i] || '';
         let x;
         if (c.k === 'ready') x = badge(t);
+        else if (c.k === 'status' && tight > 1) x = Math.max(...t.split('‧').map(q => tw(q, 14, true)));
         else if (c.k === 'status') x = tw(od ? t.replace(OVERDUE, '') : t, 14, true) + (L.kind !== 'spec' ? (r.pay ? badge(r.pay) + 5 : 0) + (r.mate ? badge(r.mate) + 5 : 0) : 0);
         else x = tw(t, 14, false);
         w[i] = Math.max(w[i], Math.ceil(x + PAD));
+        if (c.k === 'cust' && r.sl || c.k === 'qty' && r.wl) w[i] = Math.max(w[i], Math.ceil(tw(r.sl && c.k === 'cust' ? r.sl : r.wl, 12.5, false) + PAD));
+        if (c.k === 'order' && chips && L.kind === 'spec') for (const tg of [r.pay, r.mate, r.chg, r.unc ? '待確認' : '']) if (tg) w[i] = Math.max(w[i], Math.ceil(badge(tg) + PAD + 2));
         if (c.k === 'order') { // 待確認（1.4.0 依規格的紅框、同車、改過也跟在訂單號後面）：位子不夠就排到下一行
           let tags = r.unc ? 5 + badge('待確認') : 0;
           if (L.kind === 'spec') for (const tg of [r.pay, r.mate, r.chg]) if (tg) tags += 5 + badge(tg);
@@ -249,9 +255,9 @@
       min = sum() - widths[qi] + 160 + 160;
     } else if (ci >= 0) {
       // 依規格：客戶分剩下的
-      let free = (boxW || 0) - sum() - Math.max(120, Math.min(w[ci] || 0, cap.cust));
+      let free = (boxW || 0) - sum() - Math.max(tight ? 90 : 120, Math.min(w[ci] || 0, cap.cust));
       if (oi >= 0 && extra[oi] > 0 && free >= extra[oi]) widths[oi] += extra[oi];
-      min = sum() + Math.max(120, Math.min(w[ci], cap.cust));
+      min = sum() + (tight ? Math.min(Math.max(90, w[ci]), 150) : Math.max(120, Math.min(w[ci], cap.cust)));
     } else min = sum() + 220; // 1.3.0 方案二：規格分剩下的
     const colgroup = '<colgroup>' + (ui.line ? '<col style="width:36px">' : '') + widths.map(x => (x ? `<col style="width:${x}px">` : '<col>')).join('') + '</colgroup>';
     return { colgroup, min };
@@ -420,7 +426,7 @@
     const m = mx[r.i] || {};
     const q = (ws.filter || {}).q || '';
     const open = o.open.has(r.i);
-    const dateH = `<span class="dt${r.past ? ' c-r' : r.nod ? ' c-m' : ''}">${esc(m.d || v('date'))}</span>${dayTag(m.dd)}`;
+    const dateH = `<span class="dt${r.past ? ' c-r past' : r.nod ? ' c-m' : ''}">${esc(m.d || v('date'))}</span>${dayTag(m.dd)}`;
     let t1, t2, meta;
     if (L.kind === 'spec') {
       t1 = dateH;
@@ -472,7 +478,7 @@
     const r0 = run[0], hd = r0.hd || { o: '' }, b = hd.b || {};
     const m = mx[r0.i] || {};
     const q = (ws.filter || {}).q || '';
-    const dateH = `<span class="dt${r0.past ? ' c-r' : r0.nod ? ' c-m' : ''}">${esc(m.d || v(r0, 'date'))}</span>${dayTag(m.dd)}`;
+    const dateH = `<span class="dt${r0.past ? ' c-r past' : r0.nod ? ' c-m' : ''}">${esc(m.d || v(r0, 'date'))}</span>${dayTag(m.dd)}`;
     let h = `<div class="mo2${run.some(r => r.ins) ? ' ins' : ''}" data-oi="${r0.i}" role="button" tabindex="0">`;
     h += `<div class="r1"><b class="ono">${hiM(hd.o, q)}</b>${hd.c ? `<b class="ocu"${custAttr(hd)}>${hiM(hd.c, q)}</b>` : ''}${L.kind === 'cust' || (g && g.over) ? dateH : ''}${hd.unc ? '<span class="badge b-amber">待確認</span>' : ''}</div>`;
     // 工程：一行（簡稱）；搜尋的字只在全名裡，就寫全名（和以前的卡片一樣）；「卡片上顯示」關掉工程就不寫
@@ -934,7 +940,7 @@
   // 標了重點的字（出貨注意、電話、車牌）、改過的字（del 刪掉、add 新加）；keep：只畫哪幾種
   function segsH(segs, text, keep) {
     if (!segs || !segs.length) return esc(text || '');
-    return segs.filter(x => !keep || keep(x.k || '')).map(x => (x.k ? `<span class="sg-${esc(x.k)}">${esc(x.t)}</span>` : esc(x.t))).join('');
+    return segs.filter(x => !keep || keep(x.k || '')).map(x => (x.k ? `<span class="sg-${esc(x.k)}${x.pay ? ' dep' : ''}">${esc(x.t)}</span>` : esc(x.t))).join('');
   }
   // 收貨人、備註改過的：每一筆一格（第一行 head、重點、改之前／改之後）；open：點一筆打開那張訂單
   function chgListH(cs, title, head, open) {
@@ -1011,7 +1017,7 @@
     const a = alnumKey(qq);
     return a.length >= 2 && onlyAlnumPunct(qq) && (p.find || '').includes(a);
   }
-  const tag = (t, c, id) => `<span class="badge ${{ red: 'b-red', amber: 'b-amber', blue: 'b-blue', green: 'b-green', purple: 'b-purple' }[c] || 'b-gray'}${c === 'amber' && id === 'deposit' ? ' dep' : ''}">${esc(t)}</span>`; // 1.4.0 紫＝帳務；訂金、尾款（deposit）加 dep：收斂、高訊號是帳務的淡紫
+  const tag = (t, c, id) => `<span class="badge ${{ red: 'b-red', amber: 'b-amber', blue: 'b-blue', green: 'b-green', purple: 'b-purple' }[c] || 'b-gray'}${id === 'payfirst' || id === 'collect' || (c === 'amber' && id === 'deposit') ? ' dep' : ''}">${esc(t)}</span>`; // 1.4.0 紫＝帳務；訂金、尾款（deposit）加 dep：收斂、高訊號是帳務的淡紫
   const telH = p => (GCQ.phone() ? `<a class="tel" href="tel:${esc(String(p).replace(/[^0-9+#]/g, ''))}">${esc(p)}</a>` : esc(p)); // 手機點電話直接打
   function contactLine(c, def) { // 和 kc_order.go kcContact.line 一樣
     const p = [];
@@ -1020,6 +1026,7 @@
     if (c.plate) p.push('車牌 ' + c.plate);
     if (c.line) p.push('LINE');
     let t = p.join(' ');
+    if (c.day) t = t ? t + '，' + c.day : c.day;
     if (c.note) t = t ? t + '（' + c.note + '）' : c.note;
     return (c.role || def) + '：' + (t || '（沒寫名字）');
   }
@@ -1027,11 +1034,12 @@
     if (!cs || !cs.length) return `<div class="ocard empty t2">${esc(label)}：這張單沒有填</div>`;
     return cs.map((c, n) => {
       const sub = (c.phones || []).map(telH);
+      if (c.day && c.name) sub.unshift(esc(c.day)); // 1.7.1 寫了哪天：電話前面；只寫哪天、沒寫誰就當標題
       if (c.plate) sub.push('車牌 ' + esc(c.plate));
       if (c.line) sub.push('可用 LINE 聯絡');
       return `<div class="ocard"><div class="ohd t2">${esc(label)}${c.role && c.role !== def ? `<span class="orole">${esc(c.role)}</span>` : ''}</div>` +
-        `<b class="onm">${esc(c.name || c.note || '（沒寫名字）')}</b>${sub.length ? `<div class="osub">${sub.join('　')}</div>` : ''}` +
-        (c.note && c.name ? `<div class="onote2 t2">${esc(c.note)}</div>` : '') +
+        `<b class="onm">${esc(c.name || c.day || c.note || '（沒寫名字）')}</b>${sub.length ? `<div class="osub">${sub.join('　')}</div>` : ''}` +
+        (c.note && (c.name || c.day) ? `<div class="onote2 t2">${esc(c.note)}</div>` : '') +
         `<button type="button" class="btn sm ocp" data-o="contact" data-v="${key}:${n}">複製</button></div>`;
     }).join('');
   }
@@ -1053,8 +1061,8 @@
     h += `<div class="ometa t2 small">${meta.map(esc).join('<span class="sep">｜</span>')}</div>`;
     const bb = d.b || {}; // 1.3.0 抬頭的圖示、付款、車還沒定
     h += `<div class="obadge">${stripHTML(bb)}${chipsHTML(bb)}</div>`;
-    if (bb.pay === 'red') h += `<div class="opay red">${IC.pay.red}<div><b>匯款後出貨：還沒寫「已匯款」，出貨前先確認匯款</b><div class="small t2">業務在其他備註寫「已匯款」或「日期＋匯款＋金額」後，紅框會自動解除。</div></div></div>`;
-    if (bb.pay === 'green') h += `<div class="opay green">${IC.pay.green}<div><b>${esc(bb.payT)}：可以出</b><div class="small t2">${bb.payWas ? '原本寫「匯款後出貨」，備註也寫了已匯款，紅框自動解除。' : '其他備註寫了已匯款。'}</div></div></div>`;
+    if (bb.pay === 'red') h += `<div class="opay red">${IC.pay.red}<div><b>匯款後出貨：還沒寫「已匯款」，出貨前先確認匯款</b><div class="small t2">業務在其他備註寫「已匯款」或「日期＋匯款＋金額」後，會自動解除。</div></div></div>`;
+    if (bb.pay === 'green') h += `<div class="opay green">${IC.pay.green}<div><b>${esc(bb.payT)}：可以出</b><div class="small t2">${bb.payWas ? '原本寫「匯款後出貨」，備註也寫了已匯款，已自動解除。' : '其他備註寫了已匯款。'}</div></div></div>`;
     if (bb.pay === 'amber') h += `<div class="opay amber">${IC.pay.amber}<div><b>隨貨收款</b><div class="small t2">司機或客人來載的時候收款（順收款、隨貨付款、現金付款、載貨付期票），不擋出貨。</div></div></div>`;
     if (d.wh && d.wh.flag) h += `<div class="owh${d.wh.ack ? ' ok' : ''}"><div class="owhb"><b>${d.wh.ack ? '訂單的庫別：業務確認過了' : '訂單要確認（訂單的庫別）'}</b><span class="grow"></span><button type="button" class="btn sm" data-o="whAsk">問業務</button></div>${whStateHTML(d.wh)}${whLinesHTML(d.wh)}</div>`; // 1.7.0
     if (bb.truck === 'wait') h += `<div class="opay wait">${IC.truck.wait}<div><b>車還沒定</b><div class="small t2">收貨人二只寫「${esc(((d.r2 || [])[0] || {}).raw || '載貨-')}」：業務還沒拿到車牌、司機，拿到會補上（補上會出現在最上面的「還沒看過」）。可以先問業務。</div></div></div>`;
@@ -1200,7 +1208,7 @@
         h += `<div class="mhd"><b>${esc(KT[kind])}</b><span class="t2">${ks.length} 張</span></div><div class="pkgrid">`;
         for (const c of ks) {
           let who = c.role || '';
-          if (c.who) who += '　' + c.who; else if (c.from) who += '　（沒寫名字）';
+          if (c.who) who += '　' + c.who; else if (c.from && !c.day) who += '　（沒寫名字）';
           const ph = (c.phones || []).map(telH).join('　');
           let ord = [c.order, c.cust].filter(Boolean).join('　') + '・' + c.n + ' 個規格・' + c.kg;
           let ordH = esc(ord);
@@ -1218,7 +1226,7 @@
           h += `<div class="mcard pkcard${qq ? ' hit' : ''}" role="button" tabindex="0" data-i="${c.i}" data-order="${esc(c.order)}"${custAttr({ c: c.cust, code: c.code, tax: c.tax })}>` +
             (c.plate ? `<div class="pkplate">${esc(c.plate)}${c.more ? ` 等 ${c.more + 1} 台` : ''}</div>` : c.wait ? '<div class="pkplate none wait">車還沒定</div>' // 1.3.0 收貨人二只寫「載貨-」
               : `<div class="pkplate none">${c.from === 'recv2' ? '車牌沒填' : '載貨人沒填'}</div>`) +
-            (who.trim() || ph ? `<div class="pkwho">${esc(who.trim())}${ph ? '　' + ph : ''}</div>` : '') +
+            (who.trim() || ph || c.day ? `<div class="pkwho">${esc(who.trim())}${ph ? '　' + ph : ''}${c.day ? '　' + esc(c.day) : ''}</div>` : '') + // 1.7.1 寫了哪天來載
             `<div class="t2 small">${ordH}</div>${c.dest ? `<div class="pkwho small">送到：${esc(c.dest)}</div>` : ''}<div class="otags">${tags.join('')}</div></div>`;
         }
         h += '</div>';
@@ -1303,7 +1311,7 @@
     let stock = false, n = 0;
     for (const g of L.groups) {
       if (kind === 'spec' && ui.onlyReq && !(g.lv >= 0 && g.lv <= 2)) continue;
-      if (kind === 'spec' && g.all === 0 && !stock) { stock = true; h += '<div class="kmlg">只有庫存（沒有訂單）</div>'; }
+      if (kind === 'spec' && g.stk && !stock) { stock = true; h += '<div class="kmlg">只有庫存（沒有訂單）</div>'; }
       n++;
       const on = g.key === cur;
       let pill = '';
@@ -1336,14 +1344,38 @@
     if (!g.all) h += '<div class="card pad">這個規格沒有未交訂單。</div>';
     return h;
   }
+  // 1.7.1 依規格的訂單表在筆電（1280、1366 寬）放不下：先把每一格左右的空白收小，還不夠就把業務寫到客戶下面，
+  // 「扣庫後、缺口、備妥、狀態」不用往右捲就看得到；再窄才左右捲，狀態那一欄黏在右邊（mac.css .kdtab）。
+  function fitTable(L, g, boxW) {
+    let plan = colPlan(L, boxW, 0, true);
+    if (plan.min <= boxW) return { cols: L.cols, g, plan, cls: '' };
+    plan = colPlan(L, boxW, 1, true);
+    if (plan.min <= boxW || L.kind !== 'spec') return { cols: L.cols, g, plan, cls: ' tight' };
+    let cols = L.cols, cur = L.groups, one = g, t = 1;
+    // 依序：業務寫到客戶下面 → 狀態後面的「逾期 N 天」「待確認」換到下一行 → 重量寫到未交下面 → 只照這個規格的訂單量
+    const fold = (k, as) => {
+      const at = cols.findIndex(c => c.k === k);
+      if (at < 0) return;
+      const cut = a => (Array.isArray(a) ? a.filter((x, i) => i !== at) : a);
+      const f = x => Object.assign({}, x, { rows: x.rows.map(r => Object.assign({}, r, { c: cut(r.c), f: cut(r.f), [as]: r.c[at] })) });
+      one = f(one); cur = cur.map(f); cols = cut(cols);
+    };
+    const steps = [() => fold('sales', 'sl'), () => { t = 2; }, () => fold('weight', 'wl'), () => { cur = [one]; }];
+    for (const step of steps) {
+      step();
+      plan = colPlan({ kind: L.kind, cols, groups: cur }, boxW, t, true);
+      if (plan.min <= boxW) break;
+    }
+    return { cols, g: one, plan, cls: t > 1 ? ' tight two' : ' tight' };
+  }
   function gBodyV(L, g) {
     if (!g.rows.length) return '';
     if (GCQ.phone()) { // 手機：和舊的一樣的卡片（點訂單看詳細）
       const mx = ws.mx || {}, o = { open: ui.mopen, line: false };
       return '<div class="kdcards">' + (L.kind === 'spec' ? g.rows.map(r => orderCard(r, L, g, mx, o)).join('') : cardsB(g, L, mx, o)) + '</div>';
     }
-    const plan = colPlan(L, Math.max(320, (root.clientWidth || window.innerWidth) - 360));
-    return `<div class="ktw kfixw kdtab"><table class="krows kfix" style="min-width:${plan.min}px">${plan.colgroup}<thead><tr>${L.cols.map(c => `<th class="${['al', 'ac', 'ar'][c.a]}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${g.rows.map(r => rowHTML(r, L.cols, L.kind, g)).join('')}</tbody></table></div>`;
+    const t = fitTable(L, g, Math.max(320, (root.clientWidth || window.innerWidth) - 360));
+    return `<div class="ktw kfixw kdtab k-${L.kind}"><table class="krows kfix${t.cls}" style="min-width:${t.plan.min}px">${t.plan.colgroup}<thead><tr>${t.cols.map(c => `<th class="${['al', 'ac', 'ar'][c.a]}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${t.g.rows.map(r => rowHTML(r, t.cols, L.kind, t.g)).join('')}</tbody></table></div>`;
   }
   function dFootV(w, g, kind) {
     if (kind === 'cust' && (g.uses || []).length) {
@@ -1393,7 +1425,7 @@
     const hd = it.hd || {}, b = hd.b || {}, ck = it.chk;
     const who = [b.who ? `<b>${esc(b.who)}</b>` : '', ...(b.extra || []).map(x => esc(x))].filter(Boolean).join('　');
     const ono = it.i >= 0 ? `<button type="button" class="lnk" data-a="chgOrder" data-v="${it.i}">${esc(hd.o || '')}</button>` : `<span class="t2">${esc(hd.o || '')}</span>`;
-    return `<div class="kit${it.late ? ' late' : ''}${ck && ck.ack ? ' acked' : ''}"><div class="k1"><span class="dt${it.late ? ' c-r' : ''}">${esc(it.d)}${it.ago ? `<span class="t2">・${esc(it.ago)}</span>` : ''}</span><b${custAttr(hd)}>${esc(hd.c || '')}</b>${ono}${hd.p ? `<span class="t2">｜${esc(hd.p)}</span>` : ''}</div>
+    return `<div class="kit${it.late ? ' late' : ''}${ck && ck.ack ? ' acked' : ''}"><div class="k1"><span class="dt${it.late ? ' c-r past' : ''}">${esc(it.d)}${it.ago ? `<span class="t2">・${esc(it.ago)}</span>` : ''}</span><b${custAttr(hd)}>${esc(hd.c || '')}</b>${ono}${hd.p ? `<span class="t2">｜${esc(hd.p)}</span>` : ''}</div>
       <div class="k1b">${stripHTML(b)}${chipsHTML(b)}${who ? `<span class="who">${who}</span>` : ''}${hd.s ? `<span class="t2">業務 ${esc(hd.s)}</span>` : ''}</div>${ck ? whStateHTML(ck) : ''}
       <div class="k2">${(it.l || []).map(l => `<span class="ln">${spWD(l.s)} <b>${esc(l.q)}</b>${l.kg ? `<span class="t2">（${esc(l.kg)}）</span>` : ''} <span class="${l.t === 'short' ? 'c-r' : l.t === 'ok' ? 'c-g' : 't2'}">${esc(l.st)}</span></span>`).join('')}${ck ? whLinesHTML(ck) : ''}</div>
       <div class="k3"><button type="button" class="btn sm" data-a="ask" data-v="${ix}">問業務</button>${it.short && it.spec ? `<button type="button" class="btn sm" data-a="gotoSpec" data-v="${esc(it.spec)}">看可接單</button>` : ''}</div></div>`;
