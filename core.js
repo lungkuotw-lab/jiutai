@@ -2,8 +2,8 @@
 // 高成倉查詢網頁：共用的部分（讀連結、從 Apps Script 拿資料包、載入引擎、分頁切換、提示、複製、選單、明細視窗、下載、列印）。
 // 畫面上的表格、合計、搜尋、匯出檔都是引擎（engine.wasm，和倉庫工具同一份程式）算的，這裡只負責畫出來。
 const GCQ = (() => {
-  const VER = '1.7.1';
-  const ENGINE = '1.7.1'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.7.1 引擎也換了（倉庫工具 1.19.3：收貨人二的日期、「只有庫存」小標題的位置）
+  const VER = '1.8.0';
+  const ENGINE = '1.8.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.8.0 引擎也換了（和倉庫工具 1.20.0 同一份程式）。只改網頁時引擎可以不換
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NAV = [
@@ -464,27 +464,57 @@ const GCQ = (() => {
   }
   function setFail(msg) { S.fail = msg || ''; renderStatus(); }
 
-  // ---------- 1.4.0 主題（只換顏色；記在這個瀏覽器：手機在「更多」、電腦在分頁列最右邊） ----------
-  const THEMES = [['classic', '經典'], ['refined', '收斂'], ['signal', '高訊號']];
-  function curTheme() { try { const t = localStorage.getItem('gcq-theme'); return THEMES.some(x => x[0] === t) ? t : 'classic'; } catch (e) { return 'classic'; } }
+  // ---------- 1.4.0 主題（只換顏色；記在這個瀏覽器：手機在「更多」、電腦在分頁列最右邊）。1.8.0 加護眼、深夜，和白天晚上自動切換（theme_auto.js） ----------
+  const THEMES = [['classic', '經典'], ['refined', '收斂'], ['signal', '高訊號'], ['paper', '護眼'], ['night', '深夜']];
+  const who = () => (window.matchMedia && matchMedia('(pointer: coarse)').matches ? '這支手機' : '這台電腦');
+  const curTheme = () => KHAuto.shown() || KHAuto.current(); // 畫面上現在的
   function themeName(k) { return (THEMES.find(x => x[0] === k) || THEMES[0])[1]; }
-  function setTheme(k) {
-    if (k === 'classic') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = k;
-    try { localStorage.setItem('gcq-theme', k); } catch (e) { /* 這支瀏覽器不能記：只有這次 */ }
+  const themeText = () => '主題：' + (KHAuto.auto().on ? '自動' : themeName(curTheme()));
+  const autoBrief = () => KHAuto.brief(KHAuto.auto(), KHAuto.now(), KHAuto.sysDark(), who());
+  function setTheme(k) { if (KHAuto.setManual(k)) toast('已關掉自動切換，一直用「' + themeName(k) + '」'); }
+  // 換好以後：開著的外觀、主題鈕的字、手機最上面那一條的顏色、畫布（儲位）
+  function themeShown(k, real) {
+    const on = KHAuto.auto().on;
     for (const b of document.querySelectorAll('[data-theme-k]')) b.classList.toggle('on', b.dataset.themeK === k);
-    const tb = $('#themeBtn'); if (tb) tb.textContent = '主題：' + themeName(k);
-    window.dispatchEvent(new Event('gcq-theme')); // 畫布（儲位）要重畫
+    for (const b of document.querySelectorAll('[data-auto-k]')) b.classList.toggle('on', b.dataset.autoK === (on ? 'on' : 'off'));
+    for (const e of document.querySelectorAll('.kanow')) e.textContent = autoBrief();
+    const tb = $('#themeBtn'); if (tb) tb.textContent = themeText();
+    paintBar();
+    if (real) window.dispatchEvent(new Event('gcq-theme')); // 畫布（儲位）要重畫
   }
-  const themeRow = () => `<div class="themerow"><span class="tl">主題（只換顏色）</span><div class="seg">${THEMES.map(([k, t]) => `<button type="button" data-theme-k="${k}" class="${curTheme() === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+  function setAuto(a) { KHAuto.setAuto(a); themeShown(KHAuto.shown(), false); }
+  // 手機瀏覽器最上面那一條（時間、訊號）的底色
+  function paintBar() {
+    const m = document.querySelector('meta[name="theme-color"]'), t = KHAuto.shown();
+    if (m) m.content = t === 'night' ? '#161C25' : t === 'paper' ? (isMac() ? '#F1E9D7' : '#3B3125') : isMac() ? '#F2F4F7' : '#1B1F24';
+  }
+  const themeRow = () => `<div class="themerow karow"><span class="tl">主題自動切換</span><div class="seg">${[['off', '關'], ['on', '開']].map(([k, t]) => `<button type="button" data-auto-k="${k}" class="${(KHAuto.auto().on ? 'on' : 'off') === k ? 'on' : ''}">${t}</button>`).join('')}</div><button type="button" class="kaset" data-a="autoset">設定…</button><small class="kanow">${esc(autoBrief())}</small></div>` +
+    `<div class="themerow"><span class="tl">主題（只換顏色）</span><div class="seg five">${THEMES.map(([k, t]) => `<button type="button" data-theme-k="${k}" class="${curTheme() === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+  // 自動切換的設定
+  function autoSheet() {
+    closeLook();
+    const sh = sheet({ title: '主題自動切換' });
+    const box = document.createElement('div');
+    sh.body.appendChild(box);
+    const pn = KHAuto.panel(box, { who: who() });
+    const foot = document.createElement('div');
+    foot.className = 'ka-b';
+    foot.innerHTML = '<button type="button" class="btn">取消</button><button type="button" class="btn pri">好，開始自動切換</button>';
+    foot.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('pri')) setAuto(pn.value()); closeSheet(); });
+    sh.body.appendChild(foot);
+  }
   // 1.5.0 主題鈕打開「外觀」：版面＋主題（主題鈕的字照舊，原本的版面一個像素都不變）
   function themeSheet() {
     const sh = sheet({ title: '外觀' });
     sh.body.innerHTML = layoutRow() + kcOldRow() + themeRow() + '<p class="small t2">版面：原本＝上面一排分頁；Mac 風＝電腦是左邊側邊欄、圓角卡片，手機是 iPhone 的樣子（大標題、半透明的上下兩條）。' +
       '庫存分析（Mac 風才有）：新的＝第一頁是今天要處理，左邊清單、右邊詳細（手機點進去看、按返回）；舊的＝和以前一樣的卡片。' +
-      '主題只換顏色：經典＝原本的顏色；收斂＝低彩度，適合長時間看；高訊號＝只亮要注意的（缺口、逾期、付款條件）。版面和主題可以自由搭配，記在這個瀏覽器；列印照舊用經典的樣子。</p>';
+      '主題只換顏色：經典＝原本的顏色；收斂＝低彩度，適合長時間看；高訊號＝只亮要注意的（缺口、逾期、付款條件）；護眼＝米黃底、深色字；深夜＝黑底、淺色字。自動切換開著，白天、晚上會自己換。版面和主題可以自由搭配，記在這個瀏覽器；列印照舊用經典的樣子。</p>';
     sh.body.addEventListener('click', lookClick);
   }
   function lookClick(e) {
+    if (e.target.closest('[data-a=autoset]')) { autoSheet(); return; } // 1.8.0
+    const au = e.target.closest('[data-auto-k]');
+    if (au) { const a = KHAuto.auto(); if (au.dataset.autoK === 'on') { if (!a.on) setAuto(Object.assign(a, { on: true })); } else if (a.on) KHAuto.setManual(KHAuto.manual()); return; }
     const l = e.target.closest('[data-layout-k]');
     if (l) { setLayout(l.dataset.layoutK); return; }
     const k = e.target.closest('[data-kcold-k]'); // 1.6.0 庫存分析：新的／舊的
@@ -512,8 +542,7 @@ const GCQ = (() => {
   // 版面換了：手機上面那條的顏色、側邊欄、頁名
   function paintChrome() {
     const mac = isMac();
-    const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.content = mac ? '#F2F4F7' : '#1B1F24';
+    paintBar();
     const side = $('#side');
     if (mac && side && !side.firstChild) buildSide();
     renderSide();
@@ -568,6 +597,7 @@ const GCQ = (() => {
     const seg = (name, list, cur, attr) => `<div class="row"><span>${name}</span><div class="sg" role="group" aria-label="${name}">${list.map(([k, t]) => `<button type="button" ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
     p.innerHTML = '<h3>外觀</h3>' + seg('版面', LAYOUTS, isMac() ? 'mac' : 'classic', 'data-layout-k') +
       seg('庫存分析', [['new', '新的'], ['old', '舊的']], kcOldNow() ? 'old' : 'new', 'data-kcold-k').replace('<div class="row">', '<div class="row kcrow">') + seg('主題', THEMES, curTheme(), 'data-theme-k') +
+      `<div class="row karow"><span>自動</span><div class="sg" role="group" aria-label="主題自動切換">${[['off', '關'], ['on', '開']].map(([k, t]) => `<button type="button" data-auto-k="${k}" class="${(KHAuto.auto().on ? 'on' : 'off') === k ? 'on' : ''}">${t}</button>`).join('')}</div><button type="button" class="kaset" data-a="autoset">設定…</button><small class="kanow">${esc(autoBrief())}</small></div>` +
       '<p>版面和主題分開選，可以自由搭配；主題只換顏色。庫存分析：新的＝今天要處理、左邊清單右邊詳細；舊的＝以前的卡片。列印照舊用經典的樣子。記在這個瀏覽器。</p>';
     document.body.appendChild(p);
     lookPop = { el: p, anchor };
@@ -600,7 +630,7 @@ const GCQ = (() => {
   function renderTabs() {
     const kcN = S.badge;
     $('#tabs').innerHTML = NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}${n.k === 'kc' && kcN ? `<span class="badge b-red">${kcN}</span>` : ''}</button>`).join('') +
-      `<button type="button" id="themeBtn" class="themebtn">主題：${themeName(curTheme())}</button>`;
+      `<button type="button" id="themeBtn" class="themebtn">${themeText()}</button>`;
     const P = [['home', '總覽'], ['search', '搜尋'], ['stock', '庫存'], ['kc', '預警'], ['more', '更多']];
     const inMore = !['home', 'search', 'stock', 'kc'].includes(S.view);
     $('#ptabs').innerHTML = P.map(([k, t]) => `<button type="button" data-v="${k}" class="${S.view === k || (k === 'more' && inMore) ? 'on' : ''}">${svg(k)}${k === 'kc' && kcN ? `<span class="badge b-red">${kcN}</span>` : ''}<span>${t}</span></button>`).join('');
@@ -639,7 +669,7 @@ const GCQ = (() => {
     const sh = sheet({ title: '全部分頁' });
     sh.body.innerHTML = '<div class="moresheet">' + NAV.map(n => `<button type="button" data-v="${n.k}" class="${S.view === n.k ? 'on' : ''}">${esc(n.t)}</button>`).join('') + '</div>' + layoutRow() + themeRow();
     sh.body.addEventListener('click', e => {
-      if (e.target.closest('[data-theme-k], [data-layout-k], [data-kcold-k]')) { lookClick(e); return; }
+      if (e.target.closest('[data-theme-k], [data-layout-k], [data-kcold-k], [data-auto-k], [data-a=autoset]')) { lookClick(e); return; }
       const b = e.target.closest('button[data-v]'); if (b) { closeSheet(); go(b.dataset.v, {}); }
     });
   }
@@ -772,6 +802,10 @@ const GCQ = (() => {
       if (lookPop) { e.preventDefault(); closeLook(true); } else if (curSheet) { e.preventDefault(); closeSheet(); }
     });
     // 1.5.0 Mac 風版面：側邊欄、外觀的小視窗
+    // 1.8.0 白天晚上自動切換：每 15 秒看一次（手機回到這一頁時馬上看）；正在滑、正在打字、開著視窗（明細、更多、外觀）先等
+    KHAuto.start({ now: nowMs, changed: themeShown, busy: () => !!document.querySelector('.shade, .lpop') });
+    window.addEventListener('beforeprint', () => { if (['paper', 'night'].includes(KHAuto.shown())) delete document.documentElement.dataset.theme; });
+    window.addEventListener('afterprint', () => { if (KHAuto.shown() !== 'classic') document.documentElement.dataset.theme = KHAuto.shown(); });
     paintChrome();
     const side = $('#side');
     if (side) side.addEventListener('click', e => {

@@ -691,7 +691,7 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
 .kord .oev { display: grid; grid-template-columns: 92px auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line2); font-size: 13.5px; }
 .kord .oev:first-child { border-top: 0; }
 .kord .oseg { color: #3F4752; margin-top: 2px; overflow-wrap: anywhere; }
-.clog .kq2 { width: 100%; height: 40px; border: 1px solid var(--line3); border-radius: var(--r); padding: 0 12px; margin: 6px 0; }
+.clog .kq2 { width: 100%; height: 40px; border: 1px solid var(--line3); border-radius: var(--r); padding: 0 12px; margin: 6px 0; background: var(--card); }
 .clog .pills { margin: 4px 0; }
 .clog .lnkpill.on { background: var(--pri); color: #fff; border-color: var(--pri); }
 .clog .cday { padding: 6px 10px; background: #EEF2F7; font-weight: 700; border-radius: 6px; margin-top: 8px; }
@@ -745,3 +745,28 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
 .owh .owhb { display: flex; align-items: center; gap: 8px; }
 .owh .ln { display: block; }
 .whi { margin-top: 8px; }
+
+/* ---------- 1.8.0 主題自動切換（theme_auto.js）；五個主題一排放得下（手機 360 寬也是） ---------- */
+.themerow .seg.five button { padding: 0 12px; }
+@media (max-width: 420px) { .themerow .seg.five button { padding: 0 9px; } }
+.kaset { border: 0; background: transparent; color: var(--pri); font-size: 15px; font-weight: 700; padding: 8px 6px; text-decoration: underline; text-underline-offset: 3px; }
+.themerow .kanow { flex: 1 0 100%; font-size: 13px; color: var(--ink2); }
+.ka { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px; }
+.ka-r { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ka-l { min-width: 60px; font-weight: 700; }
+.ka-s { display: inline-flex; border: 1px solid var(--line3); border-radius: 8px; overflow: hidden; }
+.ka-s button { border: 0; background: var(--card); color: var(--ink); min-height: 40px; padding: 0 14px; font-size: 15px; }
+.ka-s button + button { border-left: 1px solid var(--line3); }
+.ka-s button.on { background: var(--pri); color: #fff; font-weight: 700; }
+.ka-h { font-weight: 700; margin-top: 6px; }
+.ka-o { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line3); border-radius: 10px; cursor: pointer; background: var(--card); }
+.ka-o.on { border-color: var(--pri); box-shadow: inset 0 0 0 1px var(--pri); }
+.ka-o input { width: 18px; height: 18px; margin: 3px 0 0; flex: none; }
+.ka-o b { display: block; }
+.ka-o small { display: block; font-size: 14px; color: var(--ink2); line-height: 1.6; }
+.ka-o select { font: inherit; font-size: 16px; padding: 3px 6px; border: 1px solid var(--line3); border-radius: 6px; background: var(--card); color: var(--ink); }
+.ka-n { margin: 2px 0 0; font-weight: 700; }
+.ka-f { margin: 0; font-size: 13px; color: var(--ink2); }
+.ka-b { display: flex; gap: 10px; justify-content: flex-end; padding: 14px 0 4px; }
+.ka-b .btn { height: 44px; }
+.ka-b .btn.pri { flex: 0 1 auto; }

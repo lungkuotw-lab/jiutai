@@ -14,7 +14,16 @@
   // 收斂＝你選的顏色換低彩度版本（色相不變，只畫在頂條、框、極淡的底；規格字深色）；高訊號＝線稿（白底、細灰框）；
   // 貨車進出貨區（名字有「貨車」「進出貨」）灰底、灰虛線框、灰字。中性色照 theme_palette.go 換好的值。
   const CT = { bg: '#E2E8F0', wall: '#334155', paper: '#FFFFFF', grid: '#E2E8F0', grid5: '#CBD5E1', ink: '#0F172A', steel: '#475569', empty: '#94A3B8' };
-  const themeOf = () => { const t = document.documentElement.dataset.theme; return t === 'refined' || t === 'signal' ? t : 'classic'; };
+  // 1.8.0 護眼、深夜：和收斂同一種畫法，底和字的顏色不同（和原生版 theme_dark.go cwSkinOf 同一組，theme_dark_test.go 對過）。
+  // ink＝框線、text＝字；base、keep＝儲位的底往哪個顏色混多少；深夜的框亮一點
+  const CTS = { refined: CT, signal: CT,
+    paper: { bg: '#E1D5BC', wall: '#463A2B', paper: '#FCF7EA', grid: '#E1D5BC', grid5: '#CDBFA2', ink: '#2A2118', steel: '#574A38', empty: '#A39274', doorInk: '#F3E3B8', matchBg: '#F8E8BC' },
+    night: { bg: '#252E3B', wall: '#36424F', paper: '#1B222C', grid: '#303B4A', grid5: '#4D5C70', ink: '#8593A6', steel: '#5A697D', empty: '#98A6B8', matchBg: '#4A3A10', doorInk: '#9CCBFF' } };
+  const SK0 = { base: '#FFFFFF', keep: 0.92, text: '#1E293B', truck: '#F8FAFC', tline: '#94A3B8', tink: '#475569', name: '#0F172A' };
+  const SKIN = { refined: SK0, signal: SK0,
+    paper: { base: '#FCF7EA', keep: 0.9, text: '#2A2118', truck: '#F7F0E0', tline: '#A39274', tink: '#574A38', name: '#2A2118' },
+    night: { base: '#1B222C', keep: 0.8, text: '#E9EEF5', truck: '#1F2732', tline: '#6B7A8F', tink: '#B9C4D2', name: '#E9EEF5' } };
+  const themeOf = () => { const t = document.documentElement.dataset.theme; return CTS[t] ? t : 'classic'; };
   const hx = v => '#' + v.map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('').toUpperCase();
   const rgbOf = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
   const mix = (a, b, t) => { const x = rgbOf(a), y = rgbOf(b); return hx(x.map((v, i) => Math.floor(v * (1 - t) + y[i] * t + 0.5))); };
@@ -98,7 +107,9 @@
   }
   function paint(g, lay, T, W, H, hits, selId, exporting) {
     const th = exporting ? 'classic' : themeOf();
-    const C = th === 'classic' ? CC : Object.assign({}, CC, CT);
+    const C = th === 'classic' ? CC : Object.assign({}, CC, CTS[th]), K = SKIN[th] || SK0;
+    const colored = th === 'refined' || th === 'paper' || th === 'night'; // 收斂那一種畫法
+    const codeInk = th === 'night' || th === 'paper' ? '#FFFFFF' : C.paper; // 編號的字（底是你選的顏色）
     g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
     const outer = T.rect(-WALL, -WALL, lay.W + 2 * WALL, lay.L + 2 * WALL), inner = T.rect(0, 0, lay.W, lay.L);
     g.fillStyle = C.wall; g.fillRect(outer.l, outer.t, outer.r - outer.l, outer.b - outer.t);
@@ -123,10 +134,10 @@
         const hit = hits.has(o.id);
         const tagC = col(o.tag, C.steel);
         let fill = C.paper, line = C.ink, tagBg = tagC, ink0 = col(o.ink, C.ink);
-        if (th === 'refined') { const m = muted(tagC); fill = mix(m, '#FFFFFF', 0.92); line = m; tagBg = m; ink0 = '#1E293B'; }
+        if (colored) { const m = muted(tagC); fill = mix(m, K.base, K.keep); line = th === 'night' ? mix(m, '#FFFFFF', 0.25) : m; tagBg = m; ink0 = K.text; }
         else if (th === 'signal') { line = '#CBD5E1'; tagBg = '#64748B'; ink0 = '#1E293B'; }
         g.fillStyle = hit ? C.matchBg : fill; g.fillRect(r.l, r.t, r.r - r.l, r.b - r.t);
-        if (th === 'refined' && !hit) { g.fillStyle = line; g.fillRect(r.l, r.t, r.r - r.l, Math.max(2, 8 * T.k)); } // 收斂：顏色在上面一條
+        if (colored && !hit) { g.fillStyle = line; g.fillRect(r.l, r.t, r.r - r.l, Math.max(2, 8 * T.k)); } // 收斂：顏色在上面一條
         g.lineWidth = hit ? Math.max(3, 9 * T.k) : lw; g.strokeStyle = hit ? C.match : (o.id === selId ? C.sel : line);
         g.strokeRect(r.l, r.t, r.r - r.l, r.b - r.t);
         const pad = Math.max(2, 7 * T.k);
@@ -141,7 +152,7 @@
           const cx = (inn.l + inn.r) / 2;
           const tr = { l: cx - tw / 2, t: inn.b - th, r: cx + tw / 2, b: inn.b };
           g.fillStyle = tagBg; rr(g, tr, Math.max(2, px / 4)); g.fill();
-          g.fillStyle = C.paper; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(code, cx, (tr.t + tr.b) / 2 + px * 0.04);
+          g.fillStyle = codeInk; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(code, cx, (tr.t + tr.b) / 2 + px * 0.04);
           inn.b = tr.t - Math.max(1, px / 5);
         }
         let items = linesOf(o.text), ink = ink0;
@@ -150,9 +161,9 @@
         rects.push({ o, r });
       } else if (o.kind === 'area') {
         if (th !== 'classic' && truck(o)) { // 貨車進出貨區
-          g.fillStyle = '#F8FAFC'; g.fillRect(r.l, r.t, r.r - r.l, r.b - r.t);
-          dashed(g, () => { g.beginPath(); g.rect(r.l, r.t, r.r - r.l, r.b - r.t); }, lw, '#94A3B8');
-          name(g, o, r, Math.max(2, 12 * T.k), pref || 40 * T.k, '#475569', true);
+          g.fillStyle = K.truck; g.fillRect(r.l, r.t, r.r - r.l, r.b - r.t);
+          dashed(g, () => { g.beginPath(); g.rect(r.l, r.t, r.r - r.l, r.b - r.t); }, lw, K.tline);
+          name(g, o, r, Math.max(2, 12 * T.k), pref || 40 * T.k, K.tink, true);
           continue;
         }
         g.lineWidth = lw; g.strokeStyle = C.ink; g.fillStyle = C.paper;
@@ -160,19 +171,19 @@
           g.beginPath(); g.ellipse((r.l + r.r) / 2, (r.t + r.b) / 2, (r.r - r.l) / 2, (r.b - r.t) / 2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
         } else if (o.shape === 'round') { rr(g, r, Math.min(r.r - r.l, r.b - r.t) * 0.14); g.fill(); g.stroke(); }
         else { g.fillRect(r.l, r.t, r.r - r.l, r.b - r.t); g.strokeRect(r.l, r.t, r.r - r.l, r.b - r.t); }
-        name(g, o, r, Math.max(2, 12 * T.k), pref || 40 * T.k, th === 'classic' ? C.ink : '#1E293B', th !== 'classic');
+        name(g, o, r, Math.max(2, 12 * T.k), pref || 40 * T.k, th === 'classic' ? C.ink : K.text, th !== 'classic');
       } else if (o.kind === 'label') {
         const rad = Math.max(2, Math.min(r.r - r.l, r.b - r.t) * 0.18);
         if (th !== 'classic' && truck(o)) { // 貨車進出貨區
-          g.fillStyle = '#F8FAFC'; rr(g, r, rad); g.fill();
-          dashed(g, () => rr(g, r, rad), Math.max(1, 2 * T.k), '#94A3B8');
-          name(g, o, r, 4 * T.k, pref || 22 * T.k, '#475569', true);
+          g.fillStyle = K.truck; rr(g, r, rad); g.fill();
+          dashed(g, () => rr(g, r, rad), Math.max(1, 2 * T.k), K.tline);
+          name(g, o, r, 4 * T.k, pref || 22 * T.k, K.tink, true);
         } else if (String(o.tag || '').trim()) {
-          if (th === 'refined') { g.fillStyle = muted(col(o.tag, C.steel)); rr(g, r, rad); g.fill(); name(g, o, r, 5 * T.k, pref || 30 * T.k, '#FFFFFF', true); }
+          if (colored) { g.fillStyle = muted(col(o.tag, C.steel)); rr(g, r, rad); g.fill(); name(g, o, r, 5 * T.k, pref || 30 * T.k, '#FFFFFF', true); }
           else if (th === 'signal') { g.fillStyle = '#FFFFFF'; rr(g, r, rad); g.fill(); g.lineWidth = Math.max(1, 2 * T.k); g.strokeStyle = '#CBD5E1'; g.stroke(); name(g, o, r, 5 * T.k, pref || 30 * T.k, '#1E293B', true); }
           else { g.fillStyle = col(o.tag, C.steel); rr(g, r, rad); g.fill(); name(g, o, r, 5 * T.k, pref || 30 * T.k, C.paper); }
         }
-        else { g.fillStyle = C.paper; rr(g, r, rad); g.fill(); g.lineWidth = Math.max(1, 2 * T.k); g.strokeStyle = th === 'classic' ? '#7A8494' : '#5F6F86'; g.stroke(); name(g, o, r, 4 * T.k, pref || 22 * T.k, th === 'classic' ? undefined : C.ink); }
+        else { g.fillStyle = C.paper; rr(g, r, rad); g.fill(); g.lineWidth = Math.max(1, 2 * T.k); g.strokeStyle = th === 'classic' ? '#7A8494' : th === 'night' ? '#6B7A8F' : th === 'paper' ? '#A39274' : '#5F6F86'; g.stroke(); name(g, o, r, 4 * T.k, pref || 22 * T.k, th === 'classic' ? undefined : K.name, th === 'night'); }
       } else if (o.kind === 'door') {
         g.lineWidth = Math.max(1, 2 * T.k); g.strokeStyle = C.ink; g.fillStyle = C.paper;
         if (o.door === 'roll') { rr(g, r, Math.min(r.r - r.l, r.b - r.t) / 2); g.fill(); g.stroke(); }
@@ -189,6 +200,11 @@
     }
     return rects;
   }
+  // 這個底色上面，黑字還是白字看得清楚（和原生版 cwInkOn 一樣：白字的對比夠 4.5 就用白的）
+  function inkOn(bg) {
+    const v = parseInt(bg.slice(1), 16), f = n => { n /= 255; return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); };
+    return 1.05 / (0.2126 * f(v >> 16 & 255) + 0.7152 * f(v >> 8 & 255) + 0.0722 * f(v & 255) + 0.05) >= 4.5 ? '#FFFFFF' : CC.ink;
+  }
   // force：主題換過的字色（不管儲位資料裡選的字色）
   function name(g, o, r, pad, pref, inkDef, force) {
     const inn = { l: r.l + pad, t: r.t + pad, r: r.r - pad, b: r.b - pad };
@@ -199,7 +215,9 @@
       const w = Math.max(...f.lines.map(s => g.measureText(s).width)), lh = f.px * 1.2, cy = (inn.t + inn.b) / 2, cx = (inn.l + inn.r) / 2;
       g.fillStyle = col(o.bg, '#000'); g.fillRect(cx - w / 2 - 3, cy - f.lines.length * lh / 2 - 3, w + 6, f.lines.length * lh + 6);
     }
-    drawLines(g, f, inn, force ? inkDef : col(o.ink, inkDef || CC.ink));
+    // 1.8.0 名稱自己有底色（辦公室：黑底黃字）：字照儲位資料裡設的（以前換了主題就變成黑底深字，看不到）
+    const own = force && String(o.bg || '').trim();
+    drawLines(g, f, inn, own ? col(o.ink, inkOn(col(o.bg, '#000000'))) : force ? inkDef : col(o.ink, inkDef || CC.ink));
   }
 
   GCQ.view('cw', {
