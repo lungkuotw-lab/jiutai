@@ -77,7 +77,6 @@
   const pcHTML = r => (r.smp ? `<span class="ksmp" title="專案代號：${esc(r.pc)}（樣品列，記得備樣品）">${esc(r.pc || '樣品')}</span>` : r.pc ? `<span class="kpc" title="專案代號">${esc(r.pc)}</span>` : '');
   // 今天、下一個上班日要出但車還沒定（收貨人二只寫「載貨-」）
   // 1.6.1 新的「今天要處理」不提定車（使用者：定不定車不影響出貨；網頁版一樣）
-  const waitBar = w => (w.truckWait && !(newOn() && w.tab === 'inbox') ? `<div class="kwait" role="status">${IC.truck.wait}<span>${esc(w.truckWait)}</span></div>` : '');
   // 1.3.0 方案二：訂單抬頭（電腦的表格）
   function headRowHTML(r, n) {
     const hd = r.hd, b = hd.b || {};
@@ -259,8 +258,9 @@
       if (oi >= 0 && extra[oi] > 0 && free >= extra[oi]) widths[oi] += extra[oi];
       min = sum() + (tight ? Math.min(Math.max(90, w[ci]), 150) : Math.max(120, Math.min(w[ci], cap.cust)));
     } else min = sum() + 220; // 1.3.0 方案二：規格分剩下的
+    const wrap2 = L.kind !== 'spec' && qi >= 0 && (boxW || 0) - sum() < Math.min(w[qi], cap.spec); // 1.9.0 規格寫不下一行
     const colgroup = '<colgroup>' + (ui.line ? '<col style="width:36px">' : '') + widths.map(x => (x ? `<col style="width:${x}px">` : '<col>')).join('') + '</colgroup>';
-    return { colgroup, min };
+    return { colgroup, min, wrap2 };
   }
   function listHTML(w) {
     const L = w.list;
@@ -360,7 +360,7 @@
     let h = '<p class="small t2">每一筆預設是未交數量，這次只載一部分就改成這次的數量；按「產生訊息」，再複製貼到 LINE。</p>';
     for (const g of r.groups) {
       h += `<section class="card pad" style="margin-bottom:10px"><div><b>${esc(g.cust)}</b>　<span class="t2">${esc(g.proj)}</span>${g.pending ? ' <span class="badge b-amber">有待確認的訂單</span>' : ''}</div>`;
-      for (const it of g.items) h += `<label class="lrow"><span class="ls">${esc(it.spec)}</span><input class="inp lq" inputmode="decimal" data-i="${it.i}" value="${esc(it.demand)}"><span class="t2">${esc(it.unit)}（未交 ${esc(it.demand)}）</span></label>`;
+      for (const it of g.items) h += `<label class="lrow"><span class="ls">${esc(it.spec)}</span><input class="inp lq" inputmode="decimal" data-i="${it.i}" value="${esc(it.demand)}"><span class="t2">${esc(it.unit)}（未交 ${esc(it.show)}）</span></label>`;
       h += '</section>';
     }
     h += `<div class="btnrow"><button type="button" class="btn pri" data-l="build">產生訊息</button></div><p class="c-r small lbad" hidden></p><textarea class="memo lmemo" spellcheck="false" hidden></textarea><div class="btnrow lcp" hidden><button type="button" class="btn line" data-l="copy">${GCQ.ICO.cpy}複製訊息</button></div>`;
@@ -672,14 +672,14 @@
     const q = root.querySelector('.mk .kq');
     if (q && tools && document.activeElement === q && root.querySelector('.mk').dataset.mtab === w.tab) {
       root.querySelector('.mhead').outerHTML = mHead(w);
-      root.querySelector('.unseenbox').innerHTML = unseenBar(w) + waitBar(w);
+      root.querySelector('.unseenbox').innerHTML = unseenBar(w);
       root.querySelector('.mtabs').outerHTML = mTabs(w);
       root.querySelector('.mtb').innerHTML = mToolBtns(w);
       root.querySelector('.mchipsbox').innerHTML = mChips(w);
       root.querySelector('.mbody').innerHTML = mBody(w);
       return;
     }
-    let h = `<div class="mk" data-mtab="${esc(w.tab)}"><div class="mhrow">` + mHead(w) + `<button type="button" class="mbtn mpk" data-m="pickup">取貨看板</button></div>` + `<div class="unseenbox">${unseenBar(w)}${waitBar(w)}</div>` + mTabs(w);
+    let h = `<div class="mk" data-mtab="${esc(w.tab)}"><div class="mhrow">` + mHead(w) + `<button type="button" class="mbtn mpk" data-m="pickup">取貨看板</button></div>` + `<div class="unseenbox">${unseenBar(w)}</div>` + mTabs(w);
     if (tools) {
       h += `<div class="mtools"><label class="msearch">${GCQ.ICO.sr}<input class="kq" type="search" placeholder="規格、客戶、工程、訂單" value="${esc((w.filter || {}).q || '')}" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋"></label><span class="mtb">${mToolBtns(w)}</span></div>`;
       h += `<div class="mchipsbox">${mChips(w)}</div>`;
@@ -1348,7 +1348,7 @@
   // 「扣庫後、缺口、備妥、狀態」不用往右捲就看得到；再窄才左右捲，狀態那一欄黏在右邊（mac.css .kdtab）。
   function fitTable(L, g, boxW) {
     let plan = colPlan(L, boxW, 0, true);
-    if (plan.min <= boxW) return { cols: L.cols, g, plan, cls: '' };
+    if (plan.min <= boxW && !plan.wrap2) return { cols: L.cols, g, plan, cls: '' }; // 1.9.0 依客戶、依交期：規格會折行時也先收空白
     plan = colPlan(L, boxW, 1, true);
     if (plan.min <= boxW || L.kind !== 'spec') return { cols: L.cols, g, plan, cls: ' tight' };
     let cols = L.cols, cur = L.groups, one = g, t = 1;
@@ -1380,7 +1380,7 @@
   function dFootV(w, g, kind) {
     if (kind === 'cust' && (g.uses || []).length) {
       return `<div class="kduse"><h3>用到的規格<span class="t2">所有訂單照順序扣完</span></h3><table class="stbl"><thead><tr><th>規格</th><th class="ar">庫存</th><th class="ar">${esc(g.title)}要</th><th>扣完</th></tr></thead>
-        <tbody>${g.uses.map(u => `<tr data-spec="${esc(u.s)}" class="click"><td>${spWD(u.s)}</td><td class="ar">${esc(u.st)}</td><td class="ar">${esc(u.n)}</td><td class="${u.t === 'short' ? 'c-r' : u.t === 'ok' ? 'c-g' : ''}">${esc(u.r)}</td></tr>`).join('')}</tbody></table></div>`;
+        <tbody>${g.uses.map(u => `<tr data-spec="${esc(u.s)}" class="click"><td class="nw">${spWD(u.s)}</td><td class="ar">${esc(u.st)}</td><td class="ar">${esc(u.n)}</td><td class="${u.t === 'short' ? 'c-r' : u.t === 'ok' ? 'c-g' : ''}">${esc(u.r)}</td></tr>`).join('')}</tbody></table></div>`;
     }
     if (kind === 'date' && g.over && g.askN) return `<div class="kdask"><span><b>${g.askN} 張已備妥、可出，卻還沒出</b><span class="t2">（ERP 還沒有銷貨單）</span></span><span class="grow"></span><button type="button" class="btn sm" data-a="askOver">問業務</button></div>`;
     return '';
@@ -1460,7 +1460,7 @@
           const title = two ? `<b>${esc(r[0])}</b><span class="t2">・${esc(r[1])}</span>` : `<b class="sp">${spW(r[0])}</b>`;
           h += `<div class="mcard dc"><div class="r1"><span class="t1">${title}</span></div><div class="kvs">${s.head.slice(from).map((hd, i) => (r[from + i] ? `<span class="kv"><span class="t2">${esc(hd)}</span> ${esc(r[from + i])}</span>` : '')).join('')}</div></div>`;
         }
-      } else h += `<table class="stbl"><thead><tr>${s.head.map((x, i) => `<th style="width:${s.pct[i]}%">${esc(x)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(x => `<td>${String(x).includes('*') ? spWD(x) : esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      } else h += `<table class="stbl"><thead><tr>${s.head.map((x, i) => `<th style="width:${s.pct[i]}%">${esc(x)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(x => `<td${String(x).includes('*') || /\d/.test(x) && String(x).length <= 12 ? ' class="nw"' : ''}>${String(x).includes('*') ? spWD(x) : esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
       h += '</div>';
     }
     if (cur !== 'all' && !(cat && cat.n)) h += '<div class="card pad c-g">這一類沒有變化。</div>';
@@ -1482,12 +1482,12 @@
     const phone = GCQ.phone();
     let h;
     if (phone) {
-      h = `<div class="mk kn" data-mtab="${esc(w.tab)}"><div class="mhrow">${mHead(w)}<button type="button" class="mbtn mpk" data-m="pickup">取貨看板</button></div><div class="unseenbox">${unseenBar(w)}${waitBar(w)}</div>${mTabs(w)}`;
+      h = `<div class="mk kn" data-mtab="${esc(w.tab)}"><div class="mhrow">${mHead(w)}<button type="button" class="mbtn mpk" data-m="pickup">取貨看板</button></div><div class="unseenbox">${unseenBar(w)}</div>${mTabs(w)}`;
       const list = (w.tab === 'spec' || w.tab === 'cust') && !ui.mdDetail;
       if (list) h += `<div class="mtools"><label class="msearch">${GCQ.ICO.sr}<input class="kq" type="search" placeholder="規格、客戶、工程、訂單" value="${esc((w.filter || {}).q || '')}" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋"></label><span class="mtb">${mToolBtns(w).replace(/<button[^>]*data-m="more"[\s\S]*?<\/button>/, '')}</span></div><div class="mchipsbox">${mChips(w)}</div>`;
       h += `<div class="kbody mbody">${bodyNew(w)}</div><div class="kmodebox">${modeHTML()}</div></div>`;
     } else {
-      h = head(w) + unseenBar(w) + waitBar(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span>${modeHTML()}<button type="button" class="btn sm" data-a="pickup">取貨看板</button><button type="button" class="btn sm" data-a="chglog">變更紀錄</button>`;
+      h = head(w) + unseenBar(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span>${modeHTML()}<button type="button" class="btn sm" data-a="pickup">取貨看板</button><button type="button" class="btn sm" data-a="chglog">變更紀錄</button>`;
       if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm kcols" data-a="cols" aria-haspopup="menu">${esc(colsLabel())}</button><button type="button" class="btn sm" data-a="export">${GCQ.ICO.xls}匯出 Excel（${esc(w.exportWhat || '')}）</button>`;
       h += `</div><div class="kbody">${bodyNew(w)}</div>`;
     }
@@ -1534,7 +1534,7 @@
     GCQ.setBadge((w.tabs || []).filter(t => t.key === 'alert').map(t => +t.n || 0)[0] || 0);
     if (newOn()) { paintNew(); return; } // 1.6.0 新的（Mac 風）
     if (GCQ.phone()) { paintPhone(); lineBar(); return; }
-    let h = head(w) + unseenBar(w) + waitBar(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span>${GCQ.isMac() ? modeHTML() : ''}<button type="button" class="btn sm" data-a="pickup">取貨看板</button><button type="button" class="btn sm" data-a="chglog">變更紀錄</button>`;
+    let h = head(w) + unseenBar(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span>${GCQ.isMac() ? modeHTML() : ''}<button type="button" class="btn sm" data-a="pickup">取貨看板</button><button type="button" class="btn sm" data-a="chglog">變更紀錄</button>`;
     if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm kcols" data-a="cols" aria-haspopup="menu">${esc(colsLabel())}</button>`;
     if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm${ui.line ? ' pri' : ' line'}" data-a="line">${ui.line ? '關閉 LINE 勾選' : '勾選出貨 → LINE'}</button>`;
     if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm" data-a="export">${GCQ.ICO.xls}匯出 Excel（${esc(w.exportWhat || '')}）</button>`;

@@ -661,8 +661,6 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
 .krows .ohl .owho b { color: var(--pri); }
 .krows .ohl .grow { flex: 1; }
 .krows .oex { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 3px; font-size: 13.5px; color: #3F4752; }
-.kwait { display: flex; align-items: center; gap: 8px; color: var(--amber); font-weight: 700; margin: 6px 0; font-size: 14.5px; }
-.kwait .bi { width: 20px; height: 20px; flex: none; }
 .mo2 { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; cursor: pointer; }
 .mo2.ins { border-left: 4px solid var(--red); }
 .mo2 .r1 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 15.5px; }
