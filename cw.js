@@ -11,7 +11,7 @@
   const order = k => ({ area: 0, slot: 1, label: 2 }[k] ?? 3);
 
   // 1.4.0 主題（收斂、高訊號）：只在畫的時候換色，不改儲位資料；匯出的圖照樣經典。和原生版 cw_draw_windows.go 一樣：
-  // 收斂＝你選的顏色換低彩度版本（色相不變，只畫在頂條、框、極淡的底；規格字深色）；高訊號＝線稿（白底、細灰框）；
+  // 收斂＝您選的顏色換低彩度版本（色相不變，只畫在頂條、框、極淡的底；規格字深色）；高訊號＝線稿（白底、細灰框）；
   // 貨車進出貨區（名字有「貨車」「進出貨」）灰底、灰虛線框、灰字。中性色照 theme_palette.go 換好的值。
   const CT = { bg: '#E2E8F0', wall: '#334155', paper: '#FFFFFF', grid: '#E2E8F0', grid5: '#CBD5E1', ink: '#0F172A', steel: '#475569', empty: '#94A3B8' };
   // 1.8.0 護眼、深夜：和收斂同一種畫法，底和字的顏色不同（和原生版 theme_dark.go cwSkinOf 同一組，theme_dark_test.go 對過）。
@@ -109,7 +109,7 @@
     const th = exporting ? 'classic' : themeOf();
     const C = th === 'classic' ? CC : Object.assign({}, CC, CTS[th]), K = SKIN[th] || SK0;
     const colored = th === 'refined' || th === 'paper' || th === 'night'; // 收斂那一種畫法
-    const codeInk = th === 'night' || th === 'paper' ? '#FFFFFF' : C.paper; // 編號的字（底是你選的顏色）
+    const codeInk = th === 'night' || th === 'paper' ? '#FFFFFF' : C.paper; // 編號的字（底是您選的顏色）
     g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
     const outer = T.rect(-WALL, -WALL, lay.W + 2 * WALL, lay.L + 2 * WALL), inner = T.rect(0, 0, lay.W, lay.L);
     g.fillStyle = C.wall; g.fillRect(outer.l, outer.t, outer.r - outer.l, outer.b - outer.t);

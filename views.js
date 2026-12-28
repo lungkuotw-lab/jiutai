@@ -275,6 +275,7 @@
           <button type="button" class="row" data-nav="kcdate"><span>交期：逾期、今天、下一個上班日要交的</span><span class="t2">›</span></button>
           <button type="button" class="row" data-nav="stock"><span>每個規格的實物、寄庫、有帳</span><span class="t2">庫存 ›</span></button>
           <button type="button" class="row" data-nav="plan"><span>分次載還沒載完的、斗六寄庫</span><span class="t2">›</span></button>
+          <button type="button" class="row" data-nav="dem"><span>跟斗六叫了哪些貨、哪天到</span><span class="t2">需求單 ›</span></button>
           <button type="button" class="row" data-nav="cw"><span>貨放在哪一格</span><span class="t2">儲位 ›</span></button>
           <button type="button" class="row" data-nav="iv"><span>二聯式發票試算</span><span class="t2">›</span></button>
         </div></section></aside></div>`;
@@ -322,7 +323,7 @@
       const run = () => {
         const q = inp.value.trim();
         setParams({ q });
-        if (!q) { res.innerHTML = '<div class="card msgpage" style="margin:0"><p>一個框找全部：出貨單（單號、客戶、規格、備註）、客戶、規格的庫存、未交訂單（客戶、訂單、工程、規格、業務）、分次載、儲位。規格可以只打數字，例如「6 15」。</p></div>'; return; }
+        if (!q) { res.innerHTML = '<div class="card msgpage" style="margin:0"><p>一個框找全部：出貨單（單號、客戶、規格、備註）、客戶、規格的庫存、未交訂單（客戶、訂單、工程、規格、業務）、需求單（哪一天提了多少）、分次載、儲位。規格可以只打數字，例如「6 15」。</p></div>'; return; }
         const r = safe(() => call('search', { q }));
         if (!r) return;
         if (!r.groups.length) { res.innerHTML = `<div class="card msgpage" style="margin:0"><p>找不到「${esc(q)}」。規格可以只打數字（例如 6 15），客戶可以只打一部分。</p></div>`; return; }
@@ -335,11 +336,12 @@
               case 'prod': items += `<button type="button" class="row" data-k="prod" data-y="${it.year}" data-id="${it.pid}"><span><b>${esc(it.code)}</b>　<span class="t2">${hi(it.cat, q)}</span>${it.off ? ' <span class="badge b-gray">停用</span>' : ''}</span><span class="r num">${it.now != null ? `實物 ${esc(it.now)}${it.consign !== '0' ? '・寄庫 ' + esc(it.consign) : ''}・有帳 ${esc(it.own)} ${esc(it.unit)}` : ''}</span></button>`; break;
               case 'order': items += `<button type="button" class="row" data-k="order" data-spec="${esc(it.spec)}"><span><b>${hi(it.cust, q)}</b>　${hi(it.order, q)}</span><span class="r ${it.tone === 'short' ? 'c-r' : 'c-g'}">${esc(it.status)}</span><span class="s">${esc(it.spec)}｜${esc(it.qty)}｜預交 <span class="${it.past ? 'c-r' : ''}">${esc(it.date)}</span>${it.proj ? '｜' + hi(it.proj, q) : ''}</span></button>`; break;
               case 'plan': items += `<button type="button" class="row" data-k="plan" data-y="${it.year}" data-id="${it.id}"><span><b>${hi(it.no, q)}</b>　${hi(it.cust, q)}</span><span class="r">${esc(it.text)}</span></button>`; break;
+              case 'dem': items += `<button type="button" class="row" data-k="dem" data-uid="${esc(it.uid)}"><span><b>${esc(it.spec)}</b></span><span class="r"></span><span class="s">${esc(it.text)}</span></button>`; break; // 1.10.0 需求單
               case 'slot': items += `<button type="button" class="row" data-k="slot" data-code="${esc(it.code)}"><span><b>${esc(it.code)}</b></span><span class="r"></span><span class="s">${hi(it.text || '（空）', q)}</span></button>`; break;
             }
           }
           const more = g.n > g.items.length ? `還有 ${g.n - g.items.length} 筆` : '';
-          return `<section class="card sg"><div class="head"><h2 class="h2">${esc(g.title)}</h2><span class="badge b-blue">${g.n}</span></div>${items}<div class="more">${more ? `<span class="t2">${more}，</span>` : ''}<button type="button" class="lnk" data-more="${g.key}">到「${esc({ ship: '出貨', cust: '客戶', prod: '庫存', order: '庫存分析', plan: '分次載・寄庫', slot: '儲位' }[g.key])}」看</button></div></section>`;
+          return `<section class="card sg"><div class="head"><h2 class="h2">${esc(g.title)}</h2><span class="badge b-blue">${g.n}</span></div>${items}<div class="more">${more ? `<span class="t2">${more}，</span>` : ''}<button type="button" class="lnk" data-more="${g.key}">到「${esc({ ship: '出貨', cust: '客戶', prod: '庫存', order: '庫存分析', plan: '分次載・寄庫', slot: '儲位', dem: '需求單' }[g.key])}」看</button></div></section>`;
         }).join('') + '</div>';
       };
       const deb = debounce(run, 250);
@@ -357,13 +359,14 @@
             case 'plan': openPlan(y, id); break;
             case 'order': go('kc', { t: 'spec', spec: b.dataset.spec }); break;
             case 'slot': go('cw', { q }); break;
+            case 'dem': go('dem', { d: b.dataset.uid }); break;
           }
           return;
         }
         const m = e.target.closest('[data-more]');
         if (m) {
           const k = m.dataset.more;
-          const map = { ship: ['ship', { q }], cust: ['cust', { q }], prod: ['stock', { q, all: true }], order: ['kc', { t: 'spec', q }], plan: ['plan', { all: true }], slot: ['cw', { q }] };
+          const map = { ship: ['ship', { q }], cust: ['cust', { q }], prod: ['stock', { q, all: true }], order: ['kc', { t: 'spec', q }], plan: ['plan', { all: true }], slot: ['cw', { q }], dem: ['dem', { q }] };
           const [v, p] = map[k];
           go(v, p);
         }

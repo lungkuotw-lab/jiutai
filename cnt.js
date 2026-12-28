@@ -172,7 +172,7 @@
     if (!get('code')) {
       h += `<div class="card cntcode"><b>第一次要打盤點碼</b><p class="small t2">盤點碼在倉庫電腦的「手機、筆電看現況」設定裡（6 位數），這台會記住。</p>
         <div class="btnrow"><input class="inp" id="ccode" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="盤點碼（6 位數）">
-        <input class="inp" id="cby" autocomplete="name" maxlength="20" placeholder="你的名字（倉庫電腦看得到是誰點的）" value="${esc(get('by') || '')}">
+        <input class="inp" id="cby" autocomplete="name" maxlength="20" placeholder="您的名字（倉庫電腦看得到是誰點的）" value="${esc(get('by') || '')}">
         <button type="button" class="btn pri" data-c="code">確認盤點碼</button></div><p class="small c-r" id="cerr"></p></div></div>`;
       b.innerHTML = h;
       return;

@@ -2,13 +2,13 @@
 // 高成倉查詢網頁：共用的部分（讀連結、從 Apps Script 拿資料包、載入引擎、分頁切換、提示、複製、選單、明細視窗、下載、列印）。
 // 畫面上的表格、合計、搜尋、匯出檔都是引擎（engine.wasm，和倉庫工具同一份程式）算的，這裡只負責畫出來。
 const GCQ = (() => {
-  const VER = '1.9.0';
-  const ENGINE = '1.9.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.9.0 引擎也換了（和倉庫工具 1.21.0 同一份程式）。只改網頁時引擎可以不換
+  const VER = '1.11.0';
+  const ENGINE = '1.11.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.11.0 引擎也換了（和倉庫工具 1.23.0 同一份程式）。只改網頁時引擎可以不換
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NAV = [
     { k: 'home', t: '總覽' }, { k: 'search', t: '搜尋' }, { k: 'ship', t: '出貨' }, { k: 'in', t: '入庫' }, { k: 'stock', t: '庫存' },
-    { k: 'cust', t: '客戶' }, { k: 'prod', t: '品名' }, { k: 'plan', t: '分次載・寄庫' }, { k: 'kc', t: '庫存分析' }, { k: 'cw', t: '儲位' },
+    { k: 'cust', t: '客戶' }, { k: 'prod', t: '品名' }, { k: 'plan', t: '分次載・寄庫' }, { k: 'kc', t: '庫存分析' }, { k: 'dem', t: '需求單' }, { k: 'cw', t: '儲位' },
     { k: 'iv', t: '發票試算' }];
   const ICON = {
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -24,6 +24,7 @@ const GCQ = (() => {
     plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M8 17h6"/>',
     cw: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
     iv: '<path d="M6 3h12v18l-2.5-1.6L13 21l-2.5-1.6L8 21l-2-1.3z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
+    dem: '<path d="M6 3h9l4 4v14H6z"/><path d="M14.5 3.5V8H19"/><path d="M9.5 12h6M9.5 16h6"/>', // 1.10.0
     look: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>',
     app: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'
   };
@@ -549,7 +550,7 @@ const GCQ = (() => {
     paintTitle();
     if (!mac) closeLook();
   }
-  const SIDE = [['', ['home', 'search']], ['查詢', ['ship', 'in', 'stock', 'cust', 'prod', 'plan']], ['分析・工具', ['kc', 'cw', 'iv']]];
+  const SIDE = [['', ['home', 'search']], ['查詢', ['ship', 'in', 'stock', 'cust', 'prod', 'plan']], ['分析・工具', ['kc', 'dem', 'cw', 'iv']]];
   function buildSide() {
     const t = k => (NAV.find(n => n.k === k) || { t: k }).t;
     $('#side').innerHTML = `<button type="button" class="sb-brand" data-v="home" title="回總覽"><span class="ic">${svg('app', 18)}</span><span class="nm"><b>高成倉查詢</b><small>只能看・查詢網頁 ${VER}</small></span></button>` +
@@ -748,8 +749,8 @@ const GCQ = (() => {
   function failText(e) {
     const m = (e && e.message) || String(e);
     switch (m) {
-      case 'share': return ['這個連結已經停用', '<p>倉庫那邊換了分享連結或停止分享。請向給你連結的人要新的連結。</p>'];
-      case 'access': return ['連結不完整', '<p>連結裡少了分享碼。請向給你連結的人重新要一次（用 LINE 傳的整段網址）。</p>'];
+      case 'share': return ['這個連結已經停用', '<p>倉庫那邊換了分享連結或停止分享。請向給您連結的人要新的連結。</p>'];
+      case 'access': return ['連結不完整', '<p>連結裡少了分享碼。請向給您連結的人重新要一次（用 LINE 傳的整段網址）。</p>'];
       case 'oldscript': return ['倉庫的 Google Apps Script 還是舊版', '<p>查詢網頁要 Apps Script 第 6 版。請倉庫那邊照「查詢網頁更新教學」第 2、3 步更新程式碼、建立新版本。</p>'];
       case 'login': return ['這個網址要登入 Google', '<p>查詢網頁要用 Apps Script「誰可以存取：所有人」那個部署的網址。請倉庫那邊在倉庫工具設定視窗第 ⑥ 步重新複製查詢網頁的分享連結。</p>'];
       case 'op': return ['倉庫的 Google Apps Script 還是舊版', '<p>請倉庫那邊更新 Apps Script 程式碼到第 6 版，再把兩個部署都建立新版本。</p>'];
@@ -833,7 +834,7 @@ const GCQ = (() => {
     setInterval(() => { if (S.info) renderStatus(); }, 60000);
     if (!p.u || !p.s) {
       S.view = 'home'; renderTabs();
-      msgPage('連結不完整', '<p>這是高成倉的查詢網頁：要用倉庫那邊給的「查詢網頁的分享連結」打開（網址後面有 #u=…&s=…）。</p><p>請向給你連結的人要一次，用 LINE 傳來的整段網址點開就好。</p>');
+      msgPage('連結不完整', '<p>這是高成倉的查詢網頁：要用倉庫那邊給的「查詢網頁的分享連結」打開（網址後面有 #u=…&s=…）。</p><p>請向給您連結的人要一次，用 LINE 傳來的整段網址點開就好。</p>');
       $('#dstat .t').textContent = '沒有資料';
       return;
     }

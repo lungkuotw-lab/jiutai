@@ -531,7 +531,7 @@
     // 清單上只寫首筆不足的訂單（全公司、製令在規格明細裡）
     const notes = SUB(0).filter(x => /^首筆/.test(x)).concat(SUB(3).map(x => '需補' + x));
     if (notes.length) h += `<div class="r3 t3 small">${esc(notes.join('；'))}</div>`;
-    if (T(5) && T(5) !== '—') h += `<div class="r3 small ${(c[5] || {}).sc === 'r' ? 'c-r' : 'c-p'}">已提需求 ${esc(T(5))}${SUB(5).length ? '（' + esc(SUB(5).join('、')) + '）' : ''}</div>`;
+    if (T(5) && T(5) !== '—') h += `<div class="r3 small ${(c[5] || {}).sc === 'r' ? 'c-r' : 'c-p'}">已提需求 ${esc(c[5].l || c[5].t.join('、'))}</div>`;
     return h + '</div>';
   }
   function mHead(w) {
@@ -1339,8 +1339,8 @@
     if (g.al && g.al[0] && g.al[0].sub) lines.push(...g.al[0].sub.filter(x => /^首筆/.test(x)));
     for (const x of g.info || []) if (!/^(用完|開始缺|已提需求|可接)/.test(x.label)) lines.push(x.label + ' ' + x.text);
     if (lines.length) h += `<p class="kdl">${lines.map(esc).join('・')}</p>`;
-    const req = g.al && g.al[5] && g.al[5].t && g.al[5].t[0] && g.al[5].t[0] !== '—' ? g.al[5].t.join(' ') + (g.al[5].sub || []).map(s => '（' + s + '）').join('') : '';
-    h += `<div class="kdreq"><span>已提需求：<b>${req ? esc(req) : '還沒記錄'}</b>${req ? '' : '<span class="t2">（倉庫電腦記了才會出現）</span>'}</span><span class="grow"></span>${g.copy ? `<button type="button" class="btn sm line" data-copy="${esc(g.key)}">${GCQ.ICO.cpy}複製可接單（LINE）</button>` : ''}</div>`;
+    const req = (g.al && g.al[5] && g.al[5].l) || '';
+    h += `<div class="kdreq"><span>已提需求：<b${req && g.al[5].sc === 'r' ? ' class="c-r"' : ''}>${req ? esc(req) : '還沒記錄'}</b>${req ? '' : '<span class="t2">（倉庫電腦記了才會出現）</span>'}</span><span class="grow"></span>${g.copy ? `<button type="button" class="btn sm line" data-copy="${esc(g.key)}">${GCQ.ICO.cpy}複製可接單（LINE）</button>` : ''}</div>`;
     if (!g.all) h += '<div class="card pad">這個規格沒有未交訂單。</div>';
     return h;
   }
@@ -1411,9 +1411,9 @@
   // 一件事一張卡（電腦、手機同一種：寬的時候左右排）
   function itemV(c, it, ix) {
     if (c.key === 'req') {
-      const x = it.cells || [], v = k => (x[k] && x[k].t ? x[k].t.join(' ') : '');
+      const x = it.cells || [], v = k => (x[k] && x[k].t ? x[k].t.join(k === 5 ? '、' : ' ') : '');
       return `<div class="kit"><div class="k1"><span class="badge ${lvB(it.lv || 0)}">${esc(it.lbl)}</span><b class="sp">${spWD(it.spec)}</b></div>
-        <div class="k2 t2"><span>目前庫存 <b>${esc(v(1))}</b></span><span>開始不足 <b>${esc(v(2))}</b></span><span>需補 <b class="c-r">${esc(v(3))}</b></span><span>最晚提需求 <b>${esc(v(4))}</b></span>${v(5) && v(5) !== '—' ? `<span>已提需求 ${esc(v(5))}</span>` : ''}</div>
+        <div class="k2 t2"><span>目前庫存 <b>${esc(v(1))}</b></span><span>開始不足 <b>${esc(v(2))}</b></span><span>需補 <b class="c-r">${esc(v(3))}</b></span><span>最晚提需求 <b>${esc(v(4))}</b></span>${v(5) && v(5) !== '—' ? `<span${(it.cells[5] || {}).sc === 'r' ? ' class="c-r"' : ''}>已提需求 ${esc((it.cells[5] || {}).l || v(5))}</span>` : ''}</div>
         <div class="k3"><button type="button" class="btn sm" data-a="gotoSpec" data-v="${esc(it.spec)}">看依規格</button></div></div>`;
     }
     if (c.key === 'missed') {
