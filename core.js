@@ -2,8 +2,8 @@
 // 高成倉查詢網頁：共用的部分（讀連結、從 Apps Script 拿資料包、載入引擎、分頁切換、提示、複製、選單、明細視窗、下載、列印）。
 // 畫面上的表格、合計、搜尋、匯出檔都是引擎（engine.wasm，和倉庫工具同一份程式）算的，這裡只負責畫出來。
 const GCQ = (() => {
-  const VER = '1.11.0';
-  const ENGINE = '1.11.0'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.11.0 引擎也換了（和倉庫工具 1.23.0 同一份程式）。只改網頁時引擎可以不換
+  const VER = '1.11.1';
+  const ENGINE = '1.11.1'; // 引擎（engine.wasm，qengine.go 的 queryViewerVersion）；1.11.1 引擎也換了（和倉庫工具 1.23.1 同一份程式）。只改網頁時引擎可以不換
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NAV = [
