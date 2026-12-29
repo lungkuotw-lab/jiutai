@@ -13,7 +13,7 @@
   const years = () => (S.info && S.info.years) || [];
   const yearOf = p => { const y = +p.y; return years().some(x => x.year === y) ? y : (years()[0] ? years()[0].year : 0); };
   const yinfo = y => years().find(x => x.year === y) || {};
-  const tone = t => ({ red: 'red', amber: 'amber', purple: 'purple', blue: 'blue', steel: 'steel', green: 'green' }[t] || 'steel');
+  const tone = t => ({ red: 'red', orange: 'orange', amber: 'amber', purple: 'purple', blue: 'blue', steel: 'steel', green: 'green' }[t] || 'steel');
   function safe(fn) { try { return fn(); } catch (e) { toast(e.message, { err: true }); return null; } }
   function btn(label, ico, cls) { return `<button type="button" class="btn ${cls || ''}">${ico || ''}${esc(label)}</button>`; }
   // 1.2.0 手機：上面的說明只留第一行（重點），其他收在「更多說明」裡
@@ -243,12 +243,13 @@
       const h = safe(() => call('home', {}));
       if (!h) return;
       const al = h.alerts || null, od = h.orders || null;
-      GCQ.setBadge(al ? al.n : 0);
+      const alT = al ? (al.late ? 1 : al.today ? 2 : al.soon ? 3 : 0) : 0; // 1.12.0 最急的是哪一種，數字就是那個顏色（和依規格那顆一樣）
+      GCQ.setBadge(al ? al.n : 0, alT);
       const kpi = (cls, lab, val, sub, nav) => `<button type="button" class="card kpi ${cls}" data-nav="${nav}"><span class="lab">${esc(lab)}</span><span class="val">${esc(val)}</span><span class="sub t2">${esc(sub)}</span></button>`;
       let k = '<div class="kpis">';
       k += kpi('', '今天出貨', h.todayShips ? h.todayShips.n + ' 張' : '—', h.todayShips ? h.todayShips.kg + ' kg' : '', 'ship');
       k += kpi('', h.month ? h.month.m + ' 月出貨' : '這個月出貨', h.month ? h.month.n + ' 張' : '—', h.month ? h.month.kg + ' kg' : '', 'ship');
-      k += kpi(al && al.n ? 'red' : '', '庫存預警', al ? al.n + ' 項' : '—', al ? `來不及 ${al.late}・今天要提 ${al.today}・近期 ${al.soon}` : (h.kcNote ? '沒有庫存分析' : ''), 'kc');
+      k += kpi(['', 'red', 'orange', 'yellow'][alT], '庫存預警', al ? al.n + ' 項' : '—', al ? `來不及 ${al.late}・今天要提 ${al.today}・近期 ${al.soon}` : (h.kcNote ? '沒有庫存分析' : ''), 'kc');
       k += kpi('', '未交訂單', od ? od.n + ' 筆' : '—', od ? `不足 ${od.short}・待確認 ${od.unconf}` : '', 'kcspec');
       k += '</div>';
       const notes = (h.notes || []).map(n => `<button type="button" class="n" data-tab="${esc(n.tab)}" data-arg="${esc(n.arg)}"><span class="dot d-${tone(n.tone)}"></span><span>${esc(n.text)}</span></button>`).join('');

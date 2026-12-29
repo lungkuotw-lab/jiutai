@@ -10,8 +10,9 @@
 // 手機是清單 → 點進去 → 返回。「舊的」就是 1.5.1 的卡片；原本的版面不動。
 (() => {
   const { esc, call, xlsx, go, setParams, sheet, toast, copyLine, copyText, debounce, S } = GCQ;
-  const LV = { 0: 'b-red', 1: 'b-amber', 2: 'b-blue', 3: 'b-gray', 4: 'b-purple', '-1': 'b-green', '-2': 'b-gray' };
-  const TABTONE = { 1: 'b-red', 2: 'b-amber', 3: 'b-blue', 4: 'b-purple' };
+  // 1.12.0 顏色和倉庫工具、網頁版同一張表：來不及紅、今天要提橘、近期要提黃（以前是藍的）、還有時間綠、已提需求藍、變化紫、只是總數灰
+  const LV = { 0: 'b-red', 1: 'b-orange', 2: 'b-yellow', 3: 'b-green', 4: 'b-blue', '-1': 'b-green', '-2': 'b-gray' };
+  const TABTONE = { 0: 'b-count', 1: 'b-red', 2: 'b-orange', 3: 'b-yellow', 4: 'b-purple' };
   const RIGHT = { ok: 'c-g', short: 'c-r', zero: 'c-s', none: 'c-m' };
   const TAG = { short: 'b-red', ok: 'b-green', amber: 'b-amber' };
   let ui = null;
@@ -105,6 +106,26 @@
     const sk = (h.skipped || []).length;
     return `<div class="pills kchead">${chips}<span class="pill"${h.whInfo ? ` title="${esc(h.whInfo)}"` : ''}>${esc(h.info || '')}</span>${sk ? `<button type="button" class="pill lnkpill" data-a="skipped">沒納入 ${sk} 筆 ›</button>` : ''}</div>`;
   }
+  // 1.12.0 Mac 風的電腦：頁名旁邊一句「今天 08:00 的檔‧納入 21 筆」，兩個檔的細節滑過去看；別的畫面收掉
+  function barStat(w) {
+    const el = document.querySelector('#bar .bstat'), ln = w && w.head && w.head.line;
+    if (!el) return false;
+    const on = !!(ln && root && root.isConnected && !GCQ.phone() && GCQ.isMac() && newOn()); // 已經換到別頁：不要又寫上去
+    el.hidden = !on;
+    el.innerHTML = on ? `<span class="dot ${ln.lv === 'ok' ? 'ok' : ln.lv === 'warn' ? 'warn' : 'bad'}"></span><span class="t">${esc(ln.text)}</span>` : '';
+    el.title = on ? ln.detail : '';
+    return on;
+  }
+  // 1.12.0 搜尋框的提示放不下時寫短的，不要切掉一半
+  const HINTS = ['搜尋規格，例如 6 15 或 #4；也可以打客戶、訂單、工程', '搜尋規格、客戶、訂單、工程', '搜尋規格、客戶、訂單', '搜尋規格、客戶', '搜尋'];
+  let hintCv = null;
+  function fitHint() {
+    const q = root && root.querySelector('.kfilter .kq'); if (!q) return;
+    const cs = getComputedStyle(q), room = q.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2; if (!(room > 0)) return;
+    hintCv = hintCv || document.createElement('canvas').getContext('2d'); hintCv.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const t = HINTS.find(x => hintCv.measureText(x).width <= room) || ''; if (q.placeholder !== t) q.placeholder = t;
+  }
+  window.addEventListener('resize', fitHint);
   function tabsHTML(w) {
     return '<div class="ktabs" role="tablist">' + visTabs(w).map(t => `<button type="button" role="tab" data-tab="${t.key}" class="${w.tab === t.key ? 'on' : ''}">${esc(t.label)}${t.n ? `<span class="badge ${TABTONE[t.tone] || 'b-gray'}">${esc(t.n)}</span>` : ''}</button>`).join('') + '</div>';
   }
@@ -155,6 +176,7 @@
   const FLEX = { spec: ['cust'], cust: ['spec'], date: ['spec'] }; // 分剩下寬度的欄（1.3.0 方案二：依客戶、交期的工程在抬頭）
   const OVERDUE = /‧逾期 (\d+) 天$/;
   const spWD = t => esc(t).replace(/\*/g, '*<wbr>');
+  const spLT = s => { const a = s.split('*'), n = a.length - 2; return a.length === 4 || a.length === 6 ? esc(a.slice(0, n).join('*') + '*') + '<wbr>' + esc(a.slice(n).join('*')) : spWD(s); }; // 1.12.0 左邊清單：放不下就在長寬前面折
   function rowHTML(r, cols, kind, g) {
     const si = cols.findIndex(c => c.k === 'status');
     // 逾期 N 天移到客戶旁邊：只有表格裡有客戶欄才這樣（1.3.0 方案二的客戶在抬頭：狀態照樣寫逾期 N 天）
@@ -397,7 +419,7 @@
     dots: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
   };
-  const LVTXT = { 0: 'c-r', 1: 'c-a', 2: 'c-b', 3: '', 4: 'c-p' };
+  const LVTXT = { 0: 'c-r', 1: 'c-o', 2: 'c-a', 3: '', 4: 'c-b' };
   const READYM = { ok: 'b-green', short: 'b-red', hold: 'b-gray' };
   const spW = t => esc(t).replace(/\*/g, '*<wbr>'); // 規格太長時在「*」斷行（不會斷在數字中間）
   const showProj = () => GCQ.store.get('m.proj') !== '0';
@@ -1303,7 +1325,9 @@
   }
   function mlistV(w, L, cur) {
     const kind = L.kind, f = w.filter || {};
-    let h = `<div class="kmlh"><span class="t2 small">${esc(String(L.summary || '').split('｜')[0])}</span>${f.active ? '<button type="button" class="lnk small" data-a="clear">清除篩選</button>' : ''}`;
+    // 1.12.0 依規格的抬頭一行寫完：只有庫存的幾種寫在下面那一段的標題（和網頁版一樣）
+    const sum = String(L.summary || '').split('｜')[0], stkN = kind === 'spec' ? (/、(\d[\d,]*) 種只有庫存$/.exec(sum) || [])[1] : '';
+    let h = `<div class="kmlh"><span class="t2 small"${stkN ? ` title="${esc(sum)}"` : ''}>${esc(stkN ? sum.split('、')[0] : sum)}</span>${f.active ? '<button type="button" class="lnk small" data-a="clear">清除篩選</button>' : ''}`;
     if (kind === 'spec') h += `<button type="button" class="chip${ui.onlyReq ? ' on' : ''}" data-a="onlyReq" aria-pressed="${!!ui.onlyReq}" title="只列來不及、今天要提、近期要提的規格">只看要提需求</button>`;
     h += '</div>';
     if (L.holdSum) h += `<p class="small c-a kmlx">${esc(L.holdSum)}（倉庫電腦設的）</p>`;
@@ -1311,16 +1335,17 @@
     let stock = false, n = 0;
     for (const g of L.groups) {
       if (kind === 'spec' && ui.onlyReq && !(g.lv >= 0 && g.lv <= 2)) continue;
-      if (kind === 'spec' && g.stk && !stock) { stock = true; h += '<div class="kmlg">只有庫存（沒有訂單）</div>'; }
+      if (kind === 'spec' && g.stk && !stock) { stock = true; h += `<div class="kmlg">只有庫存（沒有訂單）${stkN ? stkN + ' 種' : ''}</div>`; }
       n++;
       const on = g.key === cur;
       let pill = '';
       if (kind === 'spec') { if (g.lv >= 0 && g.pill) pill = `<span class="badge ${lvB(g.lv)}">${esc(g.pill)}</span>`; } else { const t = (g.tags || [])[0]; if (t) pill = `<span class="badge ${TAG[t.tone] || 'b-gray'}">${esc(t.text)}</span>`; }
       const right = kind === 'spec' ? (g.right && g.all > 0 ? `<b class="r ${RIGHT[g.tone] || ''}">${esc(g.right)}</b>` : '') : (g.kg ? `<span class="r t2">${esc(g.kg)}</span>` : '');
-      const title = kind === 'spec' ? spWD(g.title) : esc(g.lt || g.title);
+      const title = kind === 'spec' ? (g.lt ? spLT(g.lt) : spWD(g.title)) : esc(g.lt || g.title);
       const tone = g.over ? ' ov' : /^d:today/.test(g.key) ? ' td' : '';
-      h += `<button type="button" class="kmi${on ? ' on' : ''}${tone}" data-a="pick" data-v="${esc(g.key)}" role="option" aria-selected="${on}">`;
+      h += `<button type="button" class="kmi${on ? ' on' : ''}${tone}" data-a="pick" data-v="${esc(g.key)}" role="option" aria-selected="${on}"${kind === 'spec' && g.lt ? ` title="${esc(g.title)}"` : ''}>`;
       if (kind === 'spec') h += `<span class="t1"><b>${title}</b></span><span class="t2">${pill}<span class="s">${esc(g.sub2 || '')}</span>${right}</span>`;
+      else if (/^d:/.test(g.key)) h += `<span class="t1"><b class="nwr">${title}</b><span class="sp"></span>${right}</span><span class="t2">${pill}<span class="s">${esc(g.sub2 || g.sum)}</span></span>`; // 1.12.0 交期：標籤放第二行，「今天 12/29（二）」才不會斷成兩行
       else h += `<span class="t1"><b>${title}</b>${pill}<span class="sp"></span>${right}</span><span class="t2"><span class="s">${esc(g.sub2 || g.sum)}</span></span>`;
       h += `${GCQ.phone() ? PSVG.chev : ''}</button>`;
     }
@@ -1487,13 +1512,16 @@
       if (list) h += `<div class="mtools"><label class="msearch">${GCQ.ICO.sr}<input class="kq" type="search" placeholder="規格、客戶、工程、訂單" value="${esc((w.filter || {}).q || '')}" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋"></label><span class="mtb">${mToolBtns(w).replace(/<button[^>]*data-m="more"[\s\S]*?<\/button>/, '')}</span></div><div class="mchipsbox">${mChips(w)}</div>`;
       h += `<div class="kbody mbody">${bodyNew(w)}</div><div class="kmodebox">${modeHTML()}</div></div>`;
     } else {
-      h = head(w) + unseenBar(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span>${modeHTML()}<button type="button" class="btn sm" data-a="pickup">取貨看板</button><button type="button" class="btn sm" data-a="chglog">變更紀錄</button>`;
+      // 1.12.0 檔案狀態寫在最上面的頁名旁邊（和倉庫工具一樣的一句），不用再佔一排
+      const sk = ((w.head || {}).skipped || []).length;
+      h = (barStat(w) ? '' : head(w)) + unseenBar(w) + `<div class="kbar">${tabsHTML(w)}${sk ? `<button type="button" class="lnk small" data-a="skipped">沒納入 ${sk} 筆 ›</button>` : ''}<span class="grow"></span>${modeHTML()}<button type="button" class="btn sm" data-a="pickup">取貨看板</button><button type="button" class="btn sm" data-a="chglog">變更紀錄</button>`;
       if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm kcols" data-a="cols" aria-haspopup="menu">${esc(colsLabel())}</button><button type="button" class="btn sm" data-a="export">${GCQ.ICO.xls}匯出 Excel（${esc(w.exportWhat || '')}）</button>`;
       h += `</div><div class="kbody">${bodyNew(w)}</div>`;
     }
     const keepQ = root.querySelector('.kq') === document.activeElement;
     root.innerHTML = h;
     if (keepQ) { const q = root.querySelector('.kq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+    fitHint();
     const bar = document.querySelector('.linebar');
     if (bar) bar.remove();
     if (ui.scrollTo) {
@@ -1531,8 +1559,9 @@
   function paint() {
     if (!root || !ws) return;
     const w = ws;
-    GCQ.setBadge((w.tabs || []).filter(t => t.key === 'alert').map(t => +t.n || 0)[0] || 0);
+    { const t = (w.tabs || []).find(x => x.key === 'alert'); GCQ.setBadge(t ? +t.n || 0 : 0, t ? t.tone : 0); }
     if (newOn()) { paintNew(); return; } // 1.6.0 新的（Mac 風）
+    barStat(null);
     if (GCQ.phone()) { paintPhone(); lineBar(); return; }
     let h = head(w) + unseenBar(w) + `<div class="kbar">${tabsHTML(w)}<span class="grow"></span>${GCQ.isMac() ? modeHTML() : ''}<button type="button" class="btn sm" data-a="pickup">取貨看板</button><button type="button" class="btn sm" data-a="chglog">變更紀錄</button>`;
     if (w.tab === 'spec' || w.tab === 'cust') h += `<button type="button" class="btn sm kcols" data-a="cols" aria-haspopup="menu">${esc(colsLabel())}</button>`;
@@ -1549,6 +1578,7 @@
     const keepQ = root.querySelector('.kq') === document.activeElement;
     root.innerHTML = h;
     if (keepQ) { const q = root.querySelector('.kq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+    fitHint();
     lineBar();
     if (ui.scrollTo) {
       const el = root.querySelector(`[data-key="${CSS.escape(ui.scrollTo)}"]`);
@@ -1583,6 +1613,7 @@
       const bar = document.querySelector('.linebar');
       if (bar) bar.remove();
       if (ui) { ui.line = false; ui.sel.clear(); }
+      barStat(null);
     },
     render(el, params) {
       root = el;
@@ -1669,7 +1700,7 @@
         const nw = el.clientWidth;
         if (Math.abs(nw - lastW) < 8 || GCQ.phone() || !ws || (ws.tab !== 'spec' && ws.tab !== 'cust')) { lastW = nw; return; }
         lastW = nw;
-        if (root === el && !document.querySelector('.ctxmenu')) paint();
+        if (root === el && el.isConnected && !document.querySelector('.ctxmenu')) paint();
       }, 150)).observe(el);
       el.addEventListener('input', e => { if (e.target.classList.contains('kq') && !e.isComposing) filterSoon(); });
       el.addEventListener('compositionend', e => { if (e.target.classList.contains('kq')) filterSoon(); });

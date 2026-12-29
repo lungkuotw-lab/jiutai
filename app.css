@@ -84,6 +84,7 @@ main { padding: var(--gut); max-width: 1480px; margin: 0 auto;
 .b-red { background: var(--red-t); color: var(--red); } .b-amber { background: var(--amber-t); color: var(--amber); }
 .b-green { background: var(--green-t); color: var(--green); } .b-purple { background: var(--purple-t); color: var(--purple); }
 .b-blue { background: var(--tint); color: var(--pri); } .b-gray { background: var(--line2); color: var(--ink2); }
+.b-orange { background: #FFE9D2; color: #A34A00; } .b-yellow { background: #FFF3C4; color: #7A5A00; } .b-count { background: #D3DAE3; color: #44546A; } /* 1.12.0 今天要提、近期要提、只是總數 */
 .badge.man { box-shadow: inset 0 0 0 1.5px currentColor; } /* 1.1.0 手動設定的備妥 */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 6px;
   border: 1px solid var(--line3); background: #fff; color: var(--ink); font-size: 14px; white-space: nowrap; text-decoration: none; }
@@ -125,7 +126,7 @@ main { padding: var(--gut); max-width: 1480px; margin: 0 auto;
 .sfold:hover b { text-decoration: underline; }
 .sfnotes { display: flex; flex-direction: column; gap: 2px; }
 .gh.narrow { max-width: 1360px; } /* 1.4.0 欄少的表（品名、客戶）不要拉太寬 */
-.c-s, .f-s { color: var(--ink2); } .c-r, .f-r { color: var(--red); } .c-a, .f-a { color: var(--amber); } .c-p, .f-p { color: var(--purple); }
+.c-s, .f-s { color: var(--ink2); } .c-r, .f-r { color: var(--red); } .c-a, .f-a { color: var(--amber); } .c-p, .f-p { color: var(--purple); } .c-o { color: #A34A00; }
 .c-b, .f-b { color: var(--blue); } .c-g, .f-g { color: var(--green); } .c-m, .f-m { color: var(--muted); } .c-n, .f-n { color: var(--pri); }
 
 /* ---------- 表格（照倉庫工具：一天黃一天白、小計、劃線） ---------- */
@@ -167,7 +168,7 @@ button.kpi { text-align: left; font: inherit; cursor: pointer; }
 .kpi .lab { font-size: 13px; color: var(--ink2); }
 .kpi .val { font-size: 26px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .kpi .sub { font-size: 12.5px; }
-.kpi.red .val { color: var(--red); }
+.kpi.red .val { color: var(--red); } .kpi.orange .val { color: #A34A00; } .kpi.yellow .val { color: var(--amber); }
 .list .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: 14.5px; }
 .list .row:last-child { border-bottom: 0; }
 .list button.row { width: 100%; background: transparent; border-left: 0; border-right: 0; border-top: 0; text-align: left; cursor: pointer; }
@@ -177,7 +178,7 @@ button.kpi { text-align: left; font: inherit; cursor: pointer; }
 .notes .n .dot { margin-top: 7px; }
 .notes button.n { width: 100%; background: transparent; border-left: 0; border-right: 0; border-top: 0; text-align: left; cursor: pointer; }
 .notes button.n:hover { background: #F8FAFC; }
-.d-red { background: var(--red) !important; } .d-amber { background: #E0A100 !important; } .d-purple { background: var(--purple) !important; }
+.d-red { background: var(--red) !important; } .d-orange { background: #D9600F !important; } .d-amber { background: #E0A100 !important; } .d-purple { background: var(--purple) !important; }
 .d-blue { background: var(--pri) !important; } .d-steel { background: var(--muted) !important; } .d-green { background: #3FB27F !important; }
 .sec { padding: 12px 16px 6px; margin-bottom: 16px; }
 .sec .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 2px; }
@@ -785,6 +786,7 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
 .dqs.on .dqh .tri { transform: rotate(90deg); }
 .dqs .dqb { border-top: 1px solid var(--line); padding: 10px 14px 12px; }
 .dqs .dqa, .dqs .dqm { margin: 8px 0 0; }
+.dqs .dqg { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; } /* 1.12.0 存好以後又改過什麼 */
 /* 1.11.1 看 A4：紙上的顏色寫在 dmpage.js（不跟主題） */
 .dqp { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
 .dqa4 { margin-top: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; }

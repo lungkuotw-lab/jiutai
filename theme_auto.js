@@ -75,7 +75,9 @@
   function paint(k) { const h = document.documentElement; if (k === 'classic') delete h.dataset.theme; else h.dataset.theme = k; }
 
   // 網頁一開始（還沒畫之前）就先換好，不會先閃一下白的
-  function boot(prefix, o) { P = prefix; opt = o || {}; shown = current(); paint(shown); return shown; }
+  function boot(prefix, o) { P = prefix; opt = o || {};
+    if (!/Mac|iPhone|iPad|iPod|Android/.test(navigator.userAgent)) document.documentElement.dataset.os = 'win'; // 捲軸跟著主題（Mac、手機的捲軸會自己收起來，不用換）
+    shown = current(); paint(shown); return shown; }
   function show(k) { if (k === shown) { if (opt.changed) opt.changed(k, false); return; } shown = k; paint(k); if (opt.changed) opt.changed(k, true); }
   // 自己選一個主題：自動切換就關掉；回傳原本是不是開著
   function setManual(k) {

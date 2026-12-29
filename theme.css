@@ -44,6 +44,9 @@ html[data-theme="refined"] .b-green { background: var(--green-t); color: var(--g
 html[data-theme="refined"] .b-purple { background: var(--purple-t); color: var(--purple) }
 html[data-theme="refined"] .b-blue { background: var(--tint); color: var(--pri) }
 html[data-theme="refined"] .b-gray { background: var(--line2); color: var(--ink2) }
+html[data-theme="refined"] .b-orange { background: #FEF3C7; color: #B45309 }
+html[data-theme="refined"] .b-yellow { background: #FEF3C7; color: #B45309 }
+html[data-theme="refined"] .b-count { background: #CBD5E1; color: #475569 }
 html[data-theme="refined"] .badge.man { box-shadow: inset 0 0 0 1.5px currentColor }
 html[data-theme="refined"] .btn { border: 1px solid var(--line3); background: #FFFFFF; color: var(--ink); text-decoration: none }
 html[data-theme="refined"] .btn:hover { border-color: #94A3B8; background: #F8FAFC }
@@ -69,6 +72,7 @@ html[data-theme="refined"] .c-s, html[data-theme="refined"] .f-s { color: var(--
 html[data-theme="refined"] .c-r, html[data-theme="refined"] .f-r { color: var(--red) }
 html[data-theme="refined"] .c-a, html[data-theme="refined"] .f-a { color: var(--amber) }
 html[data-theme="refined"] .c-p, html[data-theme="refined"] .f-p { color: var(--purple) }
+html[data-theme="refined"] .c-o { color: #B45309 }
 html[data-theme="refined"] .c-b, html[data-theme="refined"] .f-b { color: var(--blue) }
 html[data-theme="refined"] .c-g, html[data-theme="refined"] .f-g { color: var(--green) }
 html[data-theme="refined"] .c-m, html[data-theme="refined"] .f-m { color: var(--muted) }
@@ -95,6 +99,8 @@ html[data-theme="refined"] .ctxmenu .sep { background: var(--line) }
 html[data-theme="refined"] .kpi { text-decoration: none; color: inherit }
 html[data-theme="refined"] .kpi .lab { color: var(--ink2) }
 html[data-theme="refined"] .kpi.red .val { color: var(--red) }
+html[data-theme="refined"] .kpi.orange .val { color: #B45309 }
+html[data-theme="refined"] .kpi.yellow .val { color: var(--amber) }
 html[data-theme="refined"] .list .row { border-bottom: 1px solid var(--line2) }
 html[data-theme="refined"] .list .row:last-child { border-bottom: 0 }
 html[data-theme="refined"] .list button.row { background: transparent; border-left: 0; border-right: 0; border-top: 0 }
@@ -104,6 +110,7 @@ html[data-theme="refined"] .notes .n:last-child { border-bottom: 0 }
 html[data-theme="refined"] .notes button.n { background: transparent; border-left: 0; border-right: 0; border-top: 0 }
 html[data-theme="refined"] .notes button.n:hover { background: #F8FAFC }
 html[data-theme="refined"] .d-red { background: var(--red) !important }
+html[data-theme="refined"] .d-orange { background: #B45309 !important }
 html[data-theme="refined"] .d-amber { background: #B45309 !important }
 html[data-theme="refined"] .d-purple { background: var(--purple) !important }
 html[data-theme="refined"] .d-blue { background: var(--pri) !important }
@@ -337,6 +344,7 @@ html[data-theme="refined"] .dqs .dqh:hover { background: #F8FAFC }
 html[data-theme="refined"] .dqs .dqh .x { color: var(--ink2) }
 html[data-theme="refined"] .dqs .dqh .tri { border: 5px solid transparent; border-left: 7px solid #475569; border-right: 0 }
 html[data-theme="refined"] .dqs .dqb { border-top: 1px solid var(--line) }
+html[data-theme="refined"] .dqs .dqg { color: var(--ink2) }
 html[data-theme="refined"] .dmpP { border: 1px solid var(--line) }
 html[data-theme="refined"] .dqt th { color: var(--ink2); border-bottom: 1.5px solid #CBD5E1 }
 html[data-theme="refined"] .dqt td { border-bottom: 1px solid var(--line) }
@@ -452,6 +460,9 @@ html[data-theme="signal"] .b-green { background: var(--green-t); color: var(--gr
 html[data-theme="signal"] .b-purple { background: var(--purple-t); color: var(--purple) }
 html[data-theme="signal"] .b-blue { background: var(--tint); color: var(--pri) }
 html[data-theme="signal"] .b-gray { background: var(--line2); color: var(--ink2) }
+html[data-theme="signal"] .b-orange { background: #FEF3C7; color: #B45309 }
+html[data-theme="signal"] .b-yellow { background: #FEF3C7; color: #B45309 }
+html[data-theme="signal"] .b-count { background: #CBD5E1; color: #475569 }
 html[data-theme="signal"] .badge.man { box-shadow: inset 0 0 0 1.5px currentColor }
 html[data-theme="signal"] .btn { border: 1px solid var(--line3); background: #FFFFFF; color: var(--ink); text-decoration: none }
 html[data-theme="signal"] .btn:hover { border-color: #94A3B8; background: #F8FAFC }
@@ -477,6 +488,7 @@ html[data-theme="signal"] .c-s, html[data-theme="signal"] .f-s { color: var(--in
 html[data-theme="signal"] .c-r, html[data-theme="signal"] .f-r { color: var(--red) }
 html[data-theme="signal"] .c-a, html[data-theme="signal"] .f-a { color: var(--amber) }
 html[data-theme="signal"] .c-p, html[data-theme="signal"] .f-p { color: var(--purple) }
+html[data-theme="signal"] .c-o { color: #B45309 }
 html[data-theme="signal"] .c-b, html[data-theme="signal"] .f-b { color: var(--blue) }
 html[data-theme="signal"] .c-g, html[data-theme="signal"] .f-g { color: var(--green) }
 html[data-theme="signal"] .c-m, html[data-theme="signal"] .f-m { color: var(--muted) }
@@ -503,6 +515,8 @@ html[data-theme="signal"] .ctxmenu .sep { background: var(--line) }
 html[data-theme="signal"] .kpi { text-decoration: none; color: inherit }
 html[data-theme="signal"] .kpi .lab { color: var(--ink2) }
 html[data-theme="signal"] .kpi.red .val { color: var(--red) }
+html[data-theme="signal"] .kpi.orange .val { color: #B45309 }
+html[data-theme="signal"] .kpi.yellow .val { color: var(--amber) }
 html[data-theme="signal"] .list .row { border-bottom: 1px solid var(--line2) }
 html[data-theme="signal"] .list .row:last-child { border-bottom: 0 }
 html[data-theme="signal"] .list button.row { background: transparent; border-left: 0; border-right: 0; border-top: 0 }
@@ -512,6 +526,7 @@ html[data-theme="signal"] .notes .n:last-child { border-bottom: 0 }
 html[data-theme="signal"] .notes button.n { background: transparent; border-left: 0; border-right: 0; border-top: 0 }
 html[data-theme="signal"] .notes button.n:hover { background: #F8FAFC }
 html[data-theme="signal"] .d-red { background: var(--red) !important }
+html[data-theme="signal"] .d-orange { background: #B45309 !important }
 html[data-theme="signal"] .d-amber { background: #B45309 !important }
 html[data-theme="signal"] .d-purple { background: var(--purple) !important }
 html[data-theme="signal"] .d-blue { background: var(--pri) !important }
@@ -745,6 +760,7 @@ html[data-theme="signal"] .dqs .dqh:hover { background: #F8FAFC }
 html[data-theme="signal"] .dqs .dqh .x { color: var(--ink2) }
 html[data-theme="signal"] .dqs .dqh .tri { border: 5px solid transparent; border-left: 7px solid #475569; border-right: 0 }
 html[data-theme="signal"] .dqs .dqb { border-top: 1px solid var(--line) }
+html[data-theme="signal"] .dqs .dqg { color: var(--ink2) }
 html[data-theme="signal"] .dmpP { border: 1px solid var(--line) }
 html[data-theme="signal"] .dqt th { color: var(--ink2); border-bottom: 1.5px solid #CBD5E1 }
 html[data-theme="signal"] .dqt td { border-bottom: 1px solid var(--line) }
@@ -922,6 +938,9 @@ html[data-theme="paper"] .b-green { background: var(--green-t); color: var(--gre
 html[data-theme="paper"] .b-purple { background: var(--purple-t); color: var(--purple) }
 html[data-theme="paper"] .b-blue { background: var(--tint); color: var(--pri) }
 html[data-theme="paper"] .b-gray { background: var(--line2); color: var(--ink2) }
+html[data-theme="paper"] .b-orange { background: #F8E8BC; color: #8A4204 }
+html[data-theme="paper"] .b-yellow { background: #F8E8BC; color: #8A4204 }
+html[data-theme="paper"] .b-count { background: #CDBFA2; color: #574A38 }
 html[data-theme="paper"] .badge.man { box-shadow: inset 0 0 0 1.5px currentColor }
 html[data-theme="paper"] .btn { border: 1px solid var(--line3); background: #FCF7EA; color: var(--ink); text-decoration: none }
 html[data-theme="paper"] .btn:hover { border-color: #A39274; background: #F7F0E0 }
@@ -947,6 +966,7 @@ html[data-theme="paper"] .c-s, html[data-theme="paper"] .f-s { color: var(--ink2
 html[data-theme="paper"] .c-r, html[data-theme="paper"] .f-r { color: var(--red) }
 html[data-theme="paper"] .c-a, html[data-theme="paper"] .f-a { color: var(--amber) }
 html[data-theme="paper"] .c-p, html[data-theme="paper"] .f-p { color: var(--purple) }
+html[data-theme="paper"] .c-o { color: #8A4204 }
 html[data-theme="paper"] .c-b, html[data-theme="paper"] .f-b { color: var(--blue) }
 html[data-theme="paper"] .c-g, html[data-theme="paper"] .f-g { color: var(--green) }
 html[data-theme="paper"] .c-m, html[data-theme="paper"] .f-m { color: var(--muted) }
@@ -973,6 +993,8 @@ html[data-theme="paper"] .ctxmenu .sep { background: var(--line) }
 html[data-theme="paper"] .kpi { text-decoration: none; color: inherit }
 html[data-theme="paper"] .kpi .lab { color: var(--ink2) }
 html[data-theme="paper"] .kpi.red .val { color: var(--red) }
+html[data-theme="paper"] .kpi.orange .val { color: #8A4204 }
+html[data-theme="paper"] .kpi.yellow .val { color: var(--amber) }
 html[data-theme="paper"] .list .row { border-bottom: 1px solid var(--line2) }
 html[data-theme="paper"] .list .row:last-child { border-bottom: 0 }
 html[data-theme="paper"] .list button.row { background: transparent; border-left: 0; border-right: 0; border-top: 0 }
@@ -982,6 +1004,7 @@ html[data-theme="paper"] .notes .n:last-child { border-bottom: 0 }
 html[data-theme="paper"] .notes button.n { background: transparent; border-left: 0; border-right: 0; border-top: 0 }
 html[data-theme="paper"] .notes button.n:hover { background: #F7F0E0 }
 html[data-theme="paper"] .d-red { background: var(--red) !important }
+html[data-theme="paper"] .d-orange { background: #8A4204 !important }
 html[data-theme="paper"] .d-amber { background: #8A4204 !important }
 html[data-theme="paper"] .d-purple { background: var(--purple) !important }
 html[data-theme="paper"] .d-blue { background: var(--pri) !important }
@@ -1215,6 +1238,7 @@ html[data-theme="paper"] .dqs .dqh:hover { background: #F7F0E0 }
 html[data-theme="paper"] .dqs .dqh .x { color: var(--ink2) }
 html[data-theme="paper"] .dqs .dqh .tri { border: 5px solid transparent; border-left: 7px solid #574A38; border-right: 0 }
 html[data-theme="paper"] .dqs .dqb { border-top: 1px solid var(--line) }
+html[data-theme="paper"] .dqs .dqg { color: var(--ink2) }
 html[data-theme="paper"] .dmpP { border: 1px solid var(--line) }
 html[data-theme="paper"] .dqt th { color: var(--ink2); border-bottom: 1.5px solid #CDBFA2 }
 html[data-theme="paper"] .dqt td { border-bottom: 1px solid var(--line) }
@@ -1301,6 +1325,9 @@ html[data-theme="paper"][data-layout="mac"] .ktabs button.on .badge.b-green { ba
 html[data-theme="paper"][data-layout="mac"] .ktabs button.on .badge.b-purple { background: var(--purple-t) }
 html[data-theme="paper"][data-layout="mac"] .ktabs button.on .badge.b-blue { background: var(--tint) }
 html[data-theme="paper"][data-layout="mac"] .ktabs button.on .badge.b-gray { background: var(--line2) }
+html[data-theme="paper"][data-layout="mac"] .ktabs button.on .badge.b-orange { background: #F8E8BC }
+html[data-theme="paper"][data-layout="mac"] .ktabs button.on .badge.b-yellow { background: #F8E8BC }
+html[data-theme="paper"][data-layout="mac"] .ktabs button.on .badge.b-count { background: #CDBFA2 }
 html[data-theme="paper"][data-layout="mac"] .themerow .seg { border: 0; background: var(--m-seg) }
 html[data-theme="paper"][data-layout="mac"] .themerow .seg button { border: 0; background: transparent; color: var(--ink) }
 html[data-theme="paper"][data-layout="mac"] .themerow .seg button + button { border-left: 0 }
@@ -1318,6 +1345,7 @@ html[data-theme="paper"][data-layout="mac"] .grid:not(:has(tr.bg-y)) tbody tr:nt
 @media (min-width: 960px) and (min-height: 500px) {
   html[data-theme="paper"][data-layout="mac"] #side { background: var(--m-side); box-shadow: inset 0 0 0 1px rgba(252, 247, 234, .85), 0 1px 4px rgba(42, 33, 24, .1) }
   html[data-theme="paper"][data-layout="mac"] #bar { background: var(--m-canvas); color: var(--ink) }
+  html[data-theme="paper"][data-layout="mac"] .bstat { color: var(--ink2) }
   html[data-theme="paper"][data-layout="mac"] .gsearch { background: var(--card); border: 0; box-shadow: 0 0 0 1px var(--m-hair), 0 1px 2px rgba(42, 33, 24, .05); color: var(--ink2) }
   html[data-theme="paper"][data-layout="mac"] .gsearch:focus-within { box-shadow: 0 0 0 1px var(--pri), 0 0 0 4px rgba(42, 102, 184, .18) }
   html[data-theme="paper"][data-layout="mac"] .gsearch input { color: var(--ink) }
@@ -1583,6 +1611,9 @@ html[data-theme="night"] .b-green { background: var(--green-t-f); color: var(--g
 html[data-theme="night"] .b-purple { background: var(--purple-t-f); color: var(--purple) }
 html[data-theme="night"] .b-blue { background: var(--tint-f); color: var(--pri) }
 html[data-theme="night"] .b-gray { background: var(--line2-f); color: var(--ink2) }
+html[data-theme="night"] .b-orange { background: #3D3117; color: #F7C05F }
+html[data-theme="night"] .b-yellow { background: #3D3117; color: #F7C05F }
+html[data-theme="night"] .b-count { background: #2E3948; color: #B9C4D2 }
 html[data-theme="night"] .badge.man { box-shadow: inset 0 0 0 1.5px currentColor }
 html[data-theme="night"] .btn { border: 1px solid var(--line3-l); background: #1B222C; color: var(--ink); text-decoration: none }
 html[data-theme="night"] .btn:hover { border-color: #4D5C70; background: #252E3B }
@@ -1608,6 +1639,7 @@ html[data-theme="night"] .c-s, html[data-theme="night"] .f-s { color: var(--ink2
 html[data-theme="night"] .c-r, html[data-theme="night"] .f-r { color: var(--red) }
 html[data-theme="night"] .c-a, html[data-theme="night"] .f-a { color: var(--amber) }
 html[data-theme="night"] .c-p, html[data-theme="night"] .f-p { color: var(--purple) }
+html[data-theme="night"] .c-o { color: #F7C05F }
 html[data-theme="night"] .c-b, html[data-theme="night"] .f-b { color: var(--blue) }
 html[data-theme="night"] .c-g, html[data-theme="night"] .f-g { color: var(--green) }
 html[data-theme="night"] .c-m, html[data-theme="night"] .f-m { color: var(--muted) }
@@ -1634,6 +1666,8 @@ html[data-theme="night"] .ctxmenu .sep { background: var(--line-f) }
 html[data-theme="night"] .kpi { text-decoration: none; color: inherit }
 html[data-theme="night"] .kpi .lab { color: var(--ink2) }
 html[data-theme="night"] .kpi.red .val { color: var(--red) }
+html[data-theme="night"] .kpi.orange .val { color: #F7C05F }
+html[data-theme="night"] .kpi.yellow .val { color: var(--amber) }
 html[data-theme="night"] .list .row { border-bottom: 1px solid var(--line2-l) }
 html[data-theme="night"] .list .row:last-child { border-bottom: 0 }
 html[data-theme="night"] .list button.row { background: transparent; border-left: 0; border-right: 0; border-top: 0 }
@@ -1643,6 +1677,7 @@ html[data-theme="night"] .notes .n:last-child { border-bottom: 0 }
 html[data-theme="night"] .notes button.n { background: transparent; border-left: 0; border-right: 0; border-top: 0 }
 html[data-theme="night"] .notes button.n:hover { background: #252E3B }
 html[data-theme="night"] .d-red { background: var(--red-f) !important }
+html[data-theme="night"] .d-orange { background: #98600E !important }
 html[data-theme="night"] .d-amber { background: #98600E !important }
 html[data-theme="night"] .d-purple { background: var(--purple-f) !important }
 html[data-theme="night"] .d-blue { background: var(--pri-f) !important }
@@ -1876,6 +1911,7 @@ html[data-theme="night"] .dqs .dqh:hover { background: #252E3B }
 html[data-theme="night"] .dqs .dqh .x { color: var(--ink2) }
 html[data-theme="night"] .dqs .dqh .tri { border: 5px solid transparent; border-left: 7px solid #6B7A8F; border-right: 0 }
 html[data-theme="night"] .dqs .dqb { border-top: 1px solid var(--line-l) }
+html[data-theme="night"] .dqs .dqg { color: var(--ink2) }
 html[data-theme="night"] .dmpP { border: 1px solid var(--line-l) }
 html[data-theme="night"] .dqt th { color: var(--ink2); border-bottom: 1.5px solid #4D5C70 }
 html[data-theme="night"] .dqt td { border-bottom: 1px solid var(--line-l) }
@@ -1962,6 +1998,9 @@ html[data-theme="night"][data-layout="mac"] .ktabs button.on .badge.b-green { ba
 html[data-theme="night"][data-layout="mac"] .ktabs button.on .badge.b-purple { background: var(--purple-t-f) }
 html[data-theme="night"][data-layout="mac"] .ktabs button.on .badge.b-blue { background: var(--tint-f) }
 html[data-theme="night"][data-layout="mac"] .ktabs button.on .badge.b-gray { background: var(--line2-f) }
+html[data-theme="night"][data-layout="mac"] .ktabs button.on .badge.b-orange { background: #3D3117 }
+html[data-theme="night"][data-layout="mac"] .ktabs button.on .badge.b-yellow { background: #3D3117 }
+html[data-theme="night"][data-layout="mac"] .ktabs button.on .badge.b-count { background: #2E3948 }
 html[data-theme="night"][data-layout="mac"] .themerow .seg { border: 0; background: var(--m-seg-f) }
 html[data-theme="night"][data-layout="mac"] .themerow .seg button { border: 0; background: transparent; color: var(--ink) }
 html[data-theme="night"][data-layout="mac"] .themerow .seg button + button { border-left: 0 }
@@ -1979,6 +2018,7 @@ html[data-theme="night"][data-layout="mac"] .grid:not(:has(tr.bg-y)) tbody tr:nt
 @media (min-width: 960px) and (min-height: 500px) {
   html[data-theme="night"][data-layout="mac"] #side { background: var(--m-side-f); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 1px 4px rgba(0, 0, 0, 0.30) }
   html[data-theme="night"][data-layout="mac"] #bar { background: var(--m-canvas-f); color: var(--ink) }
+  html[data-theme="night"][data-layout="mac"] .bstat { color: var(--ink2) }
   html[data-theme="night"][data-layout="mac"] .gsearch { background: var(--card-f); border: 0; box-shadow: 0 0 0 1px var(--m-hair-l), 0 1px 2px rgba(0, 0, 0, 0.15); color: var(--ink2) }
   html[data-theme="night"][data-layout="mac"] .gsearch:focus-within { box-shadow: 0 0 0 1px var(--pri-l), 0 0 0 4px rgba(90, 162, 245, 0.29) }
   html[data-theme="night"][data-layout="mac"] .gsearch input { color: var(--ink) }
@@ -2197,3 +2237,72 @@ html[data-theme="night"] svg [stroke="#FFF4E0" i] { stroke: #FCEAC9 }
 html[data-theme="night"] svg [fill="#FFFFFF" i] { fill: #1B222C }
 html[data-theme="night"] svg [stroke="#FFFFFF" i] { stroke: #F7FAFD }
 html[data-theme="night"] .kmd .kmi.on > svg { color: #F7FAFD }
+/* ---- 狀態顏色表、捲軸（1.24.0，theme_status.go；四個程式同一份，不要手改） ---- */
+html[data-theme="refined"] .badge.b-count, html[data-theme="refined"] .ktabs button.on .badge.b-count, html[data-theme="refined"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-count { background: #CBD5E1; color: #334155 }
+html[data-theme="refined"] .badge.b-red, html[data-theme="refined"] .ktabs button.on .badge.b-red, html[data-theme="refined"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-red { background: #FEE2E2; color: #B91C1C }
+html[data-theme="refined"] .badge.b-orange, html[data-theme="refined"] .ktabs button.on .badge.b-orange, html[data-theme="refined"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-orange { background: #FFDDB8; color: #9A3412 }
+html[data-theme="refined"] .badge.b-yellow, html[data-theme="refined"] .ktabs button.on .badge.b-yellow, html[data-theme="refined"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-yellow { background: #FEF3C7; color: #B45309 }
+html[data-theme="refined"] .badge.b-purple, html[data-theme="refined"] .ktabs button.on .badge.b-purple, html[data-theme="refined"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-purple { background: #F3E8FF; color: #6D28D9 }
+html[data-theme="refined"] .badge.b-blue, html[data-theme="refined"] .ktabs button.on .badge.b-blue, html[data-theme="refined"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-blue { background: #EFF6FF; color: #2563EB }
+html[data-theme="refined"] .badge.b-green, html[data-theme="refined"] .ktabs button.on .badge.b-green, html[data-theme="refined"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-green { background: #F0FDF4; color: #15803D }
+html[data-theme="refined"] .badge.b-gray, html[data-theme="refined"] .ktabs button.on .badge.b-gray, html[data-theme="refined"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-gray { background: #F1F5F9; color: #475569 }
+html[data-theme="refined"] .c-o, html[data-theme="refined"] .kpi.orange .val { color: #9A3412 }
+html[data-theme="refined"] .d-orange { background: #C2410C !important }
+html[data-os="win"][data-theme="refined"]::-webkit-scrollbar, html[data-os="win"][data-theme="refined"] ::-webkit-scrollbar { width: 15px; height: 15px }
+html[data-os="win"][data-theme="refined"]::-webkit-scrollbar-track { background: #F1F5F9 }
+html[data-os="win"][data-theme="refined"] ::-webkit-scrollbar-track, html[data-os="win"][data-theme="refined"] ::-webkit-scrollbar-corner { background: transparent }
+html[data-os="win"][data-theme="refined"]::-webkit-scrollbar-thumb, html[data-os="win"][data-theme="refined"] ::-webkit-scrollbar-thumb { background: #A9B7C8 padding-box; border: 4px solid transparent; border-radius: 999px; min-height: 40px; min-width: 40px }
+html[data-os="win"][data-theme="refined"]::-webkit-scrollbar-thumb:hover, html[data-os="win"][data-theme="refined"] ::-webkit-scrollbar-thumb:hover { background-color: #7488A0 }
+html[data-os="win"][data-theme="refined"] #tabs, html[data-os="win"][data-theme="refined"] #side { scrollbar-color: #A9B7C8 transparent }
+@supports not selector(::-webkit-scrollbar) { html[data-os="win"][data-theme="refined"] { scrollbar-color: #A9B7C8 #F1F5F9 } }
+html[data-theme="signal"] .badge.b-count, html[data-theme="signal"] .ktabs button.on .badge.b-count, html[data-theme="signal"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-count { background: #CBD5E1; color: #334155 }
+html[data-theme="signal"] .badge.b-red, html[data-theme="signal"] .ktabs button.on .badge.b-red, html[data-theme="signal"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-red { background: #FEE2E2; color: #B91C1C }
+html[data-theme="signal"] .badge.b-orange, html[data-theme="signal"] .ktabs button.on .badge.b-orange, html[data-theme="signal"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-orange { background: #FFDDB8; color: #9A3412 }
+html[data-theme="signal"] .badge.b-yellow, html[data-theme="signal"] .ktabs button.on .badge.b-yellow, html[data-theme="signal"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-yellow { background: #FEF3C7; color: #B45309 }
+html[data-theme="signal"] .badge.b-purple, html[data-theme="signal"] .ktabs button.on .badge.b-purple, html[data-theme="signal"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-purple { background: #F3E8FF; color: #6D28D9 }
+html[data-theme="signal"] .badge.b-blue, html[data-theme="signal"] .ktabs button.on .badge.b-blue, html[data-theme="signal"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-blue { background: #EFF6FF; color: #2563EB }
+html[data-theme="signal"] .badge.b-green, html[data-theme="signal"] .ktabs button.on .badge.b-green, html[data-theme="signal"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-green { background: #FFFFFF; color: #475569 }
+html[data-theme="signal"] .badge.b-gray, html[data-theme="signal"] .ktabs button.on .badge.b-gray, html[data-theme="signal"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-gray { background: #F1F5F9; color: #475569 }
+html[data-theme="signal"] .c-o, html[data-theme="signal"] .kpi.orange .val { color: #9A3412 }
+html[data-theme="signal"] .d-orange { background: #C2410C !important }
+html[data-os="win"][data-theme="signal"]::-webkit-scrollbar, html[data-os="win"][data-theme="signal"] ::-webkit-scrollbar { width: 15px; height: 15px }
+html[data-os="win"][data-theme="signal"]::-webkit-scrollbar-track { background: #F1F5F9 }
+html[data-os="win"][data-theme="signal"] ::-webkit-scrollbar-track, html[data-os="win"][data-theme="signal"] ::-webkit-scrollbar-corner { background: transparent }
+html[data-os="win"][data-theme="signal"]::-webkit-scrollbar-thumb, html[data-os="win"][data-theme="signal"] ::-webkit-scrollbar-thumb { background: #A9B7C8 padding-box; border: 4px solid transparent; border-radius: 999px; min-height: 40px; min-width: 40px }
+html[data-os="win"][data-theme="signal"]::-webkit-scrollbar-thumb:hover, html[data-os="win"][data-theme="signal"] ::-webkit-scrollbar-thumb:hover { background-color: #7488A0 }
+html[data-os="win"][data-theme="signal"] #tabs, html[data-os="win"][data-theme="signal"] #side { scrollbar-color: #A9B7C8 transparent }
+@supports not selector(::-webkit-scrollbar) { html[data-os="win"][data-theme="signal"] { scrollbar-color: #A9B7C8 #F1F5F9 } }
+html[data-theme="paper"] .badge.b-count, html[data-theme="paper"] .ktabs button.on .badge.b-count, html[data-theme="paper"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-count { background: #D8CBAF; color: #574A38 }
+html[data-theme="paper"] .badge.b-red, html[data-theme="paper"] .ktabs button.on .badge.b-red, html[data-theme="paper"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-red { background: #F8E0D3; color: #A81E1B }
+html[data-theme="paper"] .badge.b-orange, html[data-theme="paper"] .ktabs button.on .badge.b-orange, html[data-theme="paper"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-orange { background: #F3C98F; color: #6E3403 }
+html[data-theme="paper"] .badge.b-yellow, html[data-theme="paper"] .ktabs button.on .badge.b-yellow, html[data-theme="paper"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-yellow { background: #F8E8BC; color: #8A4204 }
+html[data-theme="paper"] .badge.b-purple, html[data-theme="paper"] .ktabs button.on .badge.b-purple, html[data-theme="paper"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-purple { background: #ECE1EE; color: #6430B5 }
+html[data-theme="paper"] .badge.b-blue, html[data-theme="paper"] .ktabs button.on .badge.b-blue, html[data-theme="paper"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-blue { background: #E4EAE4; color: #2A66B8 }
+html[data-theme="paper"] .badge.b-green, html[data-theme="paper"] .ktabs button.on .badge.b-green, html[data-theme="paper"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-green { background: #E5ECD0; color: #20652F }
+html[data-theme="paper"] .badge.b-gray, html[data-theme="paper"] .ktabs button.on .badge.b-gray, html[data-theme="paper"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-gray { background: #F1E9D7; color: #574A38 }
+html[data-theme="paper"] .c-o, html[data-theme="paper"] .kpi.orange .val { color: #6E3403 }
+html[data-theme="paper"] .d-orange { background: #9A4A08 !important }
+html[data-os="win"][data-theme="paper"]::-webkit-scrollbar, html[data-os="win"][data-theme="paper"] ::-webkit-scrollbar { width: 15px; height: 15px }
+html[data-os="win"][data-theme="paper"]::-webkit-scrollbar-track { background: #F1E9D7 }
+html[data-os="win"][data-theme="paper"] ::-webkit-scrollbar-track, html[data-os="win"][data-theme="paper"] ::-webkit-scrollbar-corner { background: transparent }
+html[data-os="win"][data-theme="paper"]::-webkit-scrollbar-thumb, html[data-os="win"][data-theme="paper"] ::-webkit-scrollbar-thumb { background: #B7A47B padding-box; border: 4px solid transparent; border-radius: 999px; min-height: 40px; min-width: 40px }
+html[data-os="win"][data-theme="paper"]::-webkit-scrollbar-thumb:hover, html[data-os="win"][data-theme="paper"] ::-webkit-scrollbar-thumb:hover { background-color: #8F7B52 }
+html[data-os="win"][data-theme="paper"] #tabs, html[data-os="win"][data-theme="paper"] #side { scrollbar-color: #B7A47B transparent }
+@supports not selector(::-webkit-scrollbar) { html[data-os="win"][data-theme="paper"] { scrollbar-color: #B7A47B #F1E9D7 } }
+html[data-theme="night"] .badge.b-count, html[data-theme="night"] .ktabs button.on .badge.b-count, html[data-theme="night"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-count { background: #36424F; color: #D5DEE9 }
+html[data-theme="night"] .badge.b-red, html[data-theme="night"] .ktabs button.on .badge.b-red, html[data-theme="night"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-red { background: #43262B; color: #FF9D94 }
+html[data-theme="night"] .badge.b-orange, html[data-theme="night"] .ktabs button.on .badge.b-orange, html[data-theme="night"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-orange { background: #5C3A14; color: #FFC98A }
+html[data-theme="night"] .badge.b-yellow, html[data-theme="night"] .ktabs button.on .badge.b-yellow, html[data-theme="night"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-yellow { background: #3D3117; color: #F7C05F }
+html[data-theme="night"] .badge.b-purple, html[data-theme="night"] .ktabs button.on .badge.b-purple, html[data-theme="night"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-purple { background: #342A52; color: #CFB8FF }
+html[data-theme="night"] .badge.b-blue, html[data-theme="night"] .ktabs button.on .badge.b-blue, html[data-theme="night"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-blue { background: #1E3349; color: #9CCBFF }
+html[data-theme="night"] .badge.b-green, html[data-theme="night"] .ktabs button.on .badge.b-green, html[data-theme="night"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-green { background: #1B3A2A; color: #86DDA0 }
+html[data-theme="night"] .badge.b-gray, html[data-theme="night"] .ktabs button.on .badge.b-gray, html[data-theme="night"][data-theme][data-layout="mac"] .ktabs button.on .badge.b-gray { background: #252E3B; color: #B9C4D2 }
+html[data-theme="night"] .c-o, html[data-theme="night"] .kpi.orange .val { color: #FFC98A }
+html[data-theme="night"] .d-orange { background: #E09A4A !important }
+html[data-os="win"][data-theme="night"]::-webkit-scrollbar, html[data-os="win"][data-theme="night"] ::-webkit-scrollbar { width: 15px; height: 15px }
+html[data-os="win"][data-theme="night"]::-webkit-scrollbar-track { background: #10151C }
+html[data-os="win"][data-theme="night"] ::-webkit-scrollbar-track, html[data-os="win"][data-theme="night"] ::-webkit-scrollbar-corner { background: transparent }
+html[data-os="win"][data-theme="night"]::-webkit-scrollbar-thumb, html[data-os="win"][data-theme="night"] ::-webkit-scrollbar-thumb { background: #4E5D74 padding-box; border: 4px solid transparent; border-radius: 999px; min-height: 40px; min-width: 40px }
+html[data-os="win"][data-theme="night"]::-webkit-scrollbar-thumb:hover, html[data-os="win"][data-theme="night"] ::-webkit-scrollbar-thumb:hover { background-color: #7387A3 }
+html[data-os="win"][data-theme="night"] #tabs, html[data-os="win"][data-theme="night"] #side { scrollbar-color: #4E5D74 transparent }
+@supports not selector(::-webkit-scrollbar) { html[data-os="win"][data-theme="night"] { scrollbar-color: #4E5D74 #10151C } }
