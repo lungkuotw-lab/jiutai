@@ -620,7 +620,7 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
 
 /* 取貨看板 */
 .kpick { display: flex; flex-direction: column; gap: 8px; }
-.kpick .pks { max-width: none; }
+.kpick .pks { max-width: none; flex: none; } /* 1.12.1 直的排：以前「寬 260」變成高 260，搜尋框上下空一大塊 */
 .kpick .nw { white-space: nowrap; }
 .kpick .pks .inp { height: 50px; font-size: 20px; font-weight: 700; }
 .kpick .pkinfo { margin: 0; }
@@ -732,13 +732,11 @@ details.mdoc { background: #fff; border: 1px solid var(--line); border-radius: 1
 /* 1.7.0（倉庫工具 1.19.0）訂單庫別檢查：抬頭的小標籤、今天要處理「訂單要確認」、訂單詳細最上面的框（查詢網頁只能看）。
    防版面變亂：只有要確認的單才有；業務確認過了就收起來（清單上不標、排最後、淡一點） */
 .bchip.whk { background: var(--amber-t); color: var(--amber); }
-.kit .whs, .owh .whs { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--amber); }
-.kit .whs.ok, .owh .whs.ok { color: var(--green); }
-.kit .whh, .owh .whh { margin-top: 6px; }
+.owh .whs { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--amber); }
+.owh .whs.ok { color: var(--green); }
+.owh .whh { margin-top: 6px; }
 .whl .whw { display: inline-block; min-width: 4.2em; font-weight: 700; }
-.kit .whf, .owh .whf { margin-top: 4px; }
-.kit.acked { background: #F7F9FB; }
-.kit.acked .ln { color: #5B6470; }
+.owh .whf { margin-top: 4px; }
 .owh { margin-top: 8px; border-radius: 10px; padding: 10px 12px; background: #FFFBF0; border: 1px solid #E0A63B; }
 .owh.ok { background: #E6F4EC; border-color: #9FD3B5; }
 .owh .owhb { display: flex; align-items: center; gap: 8px; }

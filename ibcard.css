@@ -1,0 +1,39 @@
+/* 今天要處理右邊的卡片（ibcard.js）：網頁版、Mac 版、查詢網頁同一份；Windows 版 kc_inboxcard_windows.go 照同一個樣子畫。
+   字的大小跟著外面的 .kitw（em），字級放大時「放不放得下兩張」也跟著變。
+   29em：一張卡片至少這麼寬才排兩張，規格、數量、重量、可不可以出才寫得進同一行（1536 寬的筆電兩張、1440 一張）。逾期那一張的顏色每個主題自己的在 theme_status.go。 */
+.kitw { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(29em, 50% - 5px)), 1fr)); gap: 10px; }
+.kit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; gap: .35em .6em; min-width: 0; padding: 11px 12px 12px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--m-hair); }
+.kit > * { grid-column: 1 / -1; min-width: 0; }
+.kit > .k1 { grid-column: 1; }
+.kit > .act { grid-column: 2; grid-row: 1; align-self: start; display: flex; gap: .4em; }
+.kit .act .kb, .kit .act .btn { margin: 0; white-space: nowrap; }
+.kit .k1, .kit .k1b, .kit .fs, .kit .ibm { display: flex; flex-wrap: wrap; align-items: center; gap: .15em .7em; }
+.kit .k1 { overflow-wrap: anywhere; }
+.kit .k1b { gap: .25em .55em; font-size: .94em; }
+.kit .dt { font-weight: 700; white-space: nowrap; }
+.kit .dt .ago, .kit .ibp, .kit .sa, .kit .ibw, .kit .fs, .kit .ibm { color: #5B6470; }
+.kit .ibp { font-size: .94em; overflow-wrap: anywhere; }
+.kit .ono { border: 0; padding: 0; background: none; font: inherit; color: #1E5A8A; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; white-space: nowrap; }
+.kit .ono.unc { color: #8A5A00; }
+.kit .hg { display: inline-block; width: 1em; height: 1.1em; vertical-align: -.13em; margin-right: .3em; } /* 沙漏：查詢網頁的 app.css 沒有寫大小，這裡寫清楚 */
+.khp, .kht, .kit .nw, .kit .q, .kit .f { white-space: nowrap; } /* KHPhrase：khp 一小段、kht 日期和數量 */
+.kmd.nar .kdh .khp { white-space: normal; } /* 手機：上面的說明照一般的字折（一小段一折會長長短短），日期、數量還是不拆 */
+.kit .cl { display: inline-block; max-width: 100%; } /* 已提需求好幾批：一批整段一起折 */
+.kit .ln { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5em; }
+.kit .ln .s { overflow-wrap: anywhere; min-width: 0; }
+.kit .ibw, .kit .st { font-size: .92em; font-weight: 400; }
+.kit .st { margin-left: .15em; }
+.kit .q > b + .st { margin-left: .5em; }
+.kit .st.t-ok { color: #2E7D32; } .kit .st.t-short { color: #C62828; font-weight: 700; }
+.kit .fs b { color: #1F2937; font-size: 1.05em; } .kit .fs { gap: .1em 1.1em; font-size: .94em; }
+.kit .c-r, .kit .fs b.c-r, .kit .ibl { color: #C62828; } .kit .fs b.c-a { color: #9A5B00; }
+.kit .ibm { font-size: .9em; gap: 0 1.1em; }
+.kit .why { color: #8A5A00; font-size: .94em; }
+.kit .whs { margin: 0; font-size: .94em; font-weight: 700; color: #9A5B00; overflow-wrap: anywhere; }
+.kit .whs.ok { color: #1F7A45; }
+.kit .whh, .kit .whf { margin: 0; font-size: .92em; color: #5B6470; }
+.kit .whh .ln { color: #1F2937; } .kit .whh .whw { min-width: 3.6em; } .kit .whh .st { color: #5B6470; }
+.kit.late { background: #FFFBFB; box-shadow: 0 0 0 1px #F2B8BA; }
+.kit.late .dt { color: #C8242A; }
+.kit.acked { background: #F7F9FB; }
+.kit.acked .ocu, .kit.acked .ln { color: #5B6470; }

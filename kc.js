@@ -331,7 +331,7 @@
       h += `<tr data-spec="${esc(r.spec)}" class="click"><td class="spec"><b>${esc(r.spec)}</b>${(r.sub || []).map(x => `<div class="sub t2">${esc(x)}</div>`).join('')}</td><td class="ar c-r b">${esc(r.total)}</td><td class="ac">${esc(r.when)}</td><td>${(r.orders || []).map(o => `<div>${esc(o)}</div>`).join('')}</td></tr>`;
     }
     h += '</tbody></table></div>';
-    if (s.message) h += `<h3 class="h2" style="margin:14px 0 6px">要貼到 LINE 的內容</h3><textarea class="memo" readonly spellcheck="false">${esc(s.message)}</textarea><div class="btnrow"><button type="button" class="btn line" data-a="shortCopy">${GCQ.ICO.cpy}複製到 LINE</button></div>`;
+    if (s.message) h += `<h3 class="h2" style="margin:14px 0 6px">要貼到 LINE 的內容</h3><textarea class="memo" rows="${Math.min(26, s.message.split('\n').length + 1)}" readonly spellcheck="false">${esc(s.message)}</textarea><div class="btnrow"><button type="button" class="btn line" data-a="shortCopy">${GCQ.ICO.cpy}複製到 LINE</button></div>`;
     return h;
   }
 
@@ -399,7 +399,7 @@
         if (res.bad) { res.bad.forEach(n => ins[n] && ins[n].classList.add('bad')); bad.hidden = false; bad.textContent = res.block; return; }
         bad.hidden = true;
         const m = b.querySelector('.lmemo');
-        m.hidden = false; m.value = res.text;
+        m.hidden = false; m.value = res.text; fitMemo(b);
         b.querySelector('.lcp').hidden = false;
         m.scrollIntoView({ block: 'nearest' });
       } else if (x.dataset.l === 'copy') {
@@ -649,7 +649,7 @@
         `<div class="r2"><span class="t2 s">開始不足 ${esc(r.when)}</span>${PSVG.chev}</div>` + (r.sub || []).map(x => `<div class="r3 t2 small">${esc(x)}</div>`).join('') +
         `<div class="mol">${(r.orders || []).map(x => `<div>${esc(x)}</div>`).join('')}</div></div>`;
     }
-    if (s.message) h += `<button type="button" class="btn line mwide" data-a="shortCopy">${GCQ.ICO.cpy}複製缺口訊息（LINE）</button><details class="msum"><summary>看要貼到 LINE 的內容</summary><textarea class="memo" readonly spellcheck="false">${esc(s.message)}</textarea></details>`;
+    if (s.message) h += `<button type="button" class="btn line mwide" data-a="shortCopy">${GCQ.ICO.cpy}複製缺口訊息（LINE）</button><details class="msum"><summary>看要貼到 LINE 的內容</summary><textarea class="memo" rows="${Math.min(26, s.message.split('\n').length + 1)}" readonly spellcheck="false">${esc(s.message)}</textarea></details>`;
     return h;
   }
   function mDiff(w) {
@@ -707,7 +707,7 @@
       h += `<div class="mchipsbox">${mChips(w)}</div>`;
     }
     h += `<div class="kbody mbody">${mBody(w)}</div>${GCQ.isMac() ? `<div class="kmodebox">${modeHTML()}</div>` : ''}</div>`;
-    root.innerHTML = h;
+    root.innerHTML = h; fitMemo(root);
   }
   function findRowM(i) {
     for (const g of ((ws && ws.list) || {}).groups || []) for (const r of g.rows) if (r.i === i) return { r, g };
@@ -944,6 +944,15 @@
   // ====================== 1.3.0 收貨人：訂單詳細、取貨看板、欄位、狀態旁的標籤 ======================
   const XCOLS = [['recv2', '載貨聯絡人（收貨人二）'], ['recv1', '訂貨聯絡人（收貨人一）'], ['dest', '出貨地'], ['note', '其他備註']]; // 和 kc_order.go kcExtraCols 同順序
   const XKEYS = new Set(XCOLS.map(x => x[0]));
+  // 1.12.1 要貼到 LINE 的文字：框跟著內容長（窄的畫面一行會折成兩行，只照行數不夠高，最後幾個字要在小框裡捲）
+  function fitMemo(b) {
+    for (const m of b.querySelectorAll('textarea.memo')) {
+      if (!m.offsetParent) continue;
+      m.style.height = 'auto';
+      m.style.height = Math.min(m.scrollHeight + 2, Math.round(innerHeight * .8)) + 'px';
+    }
+  }
+  document.addEventListener('toggle', ev => { if (ev.target.matches && ev.target.matches('details.msum')) fitMemo(ev.target); }, true);
   const dbg = { order: null, pickup: null, unseen: '', unseenSheet: null };
   window.__kcdbg = dbg; // 測試看的
   function loadCols() {
@@ -1426,35 +1435,13 @@
     h += `</div><p class="t2 small kmle">每一類解決了就自己消失（開了銷貨單、記了已提需求、補登完）；下一個工作日要出是預告，不算進件數。這裡只能看，要處理請到倉庫電腦。</p></aside><div class="kmr">${backH('分類')}`;
     const unit = c.key === 'req' ? '個規格' : c.key === 'missed' ? '張銷貨單' : '張訂單';
     const desc = c.key === 'missed' ? String(c.desc || '').replace('按「補登…」照銷貨單補打；', '這裡只能看，補登請到倉庫電腦；') : c.desc; // 查詢網頁不能補登
-    h += `<div class="kdh"><div class="kdt"><h2>${esc(c.title)}${c.off ? '' : `：${c.n} ${unit}`}</h2></div><p class="t2">${esc(desc)}</p></div>`;
+    h += `<div class="kdh"><div class="kdt"><h2>${esc(c.title)}${c.off ? '' : `：${c.n} ${unit}`}</h2></div><p class="t2">${window.KHPhrase(desc, esc)}</p></div>`;
     if (c.off) return h + `<div class="card pad">${esc(c.off)}</div></div></div>`;
     if (!c.items.length) return h + '<div class="card pad c-g">這一類現在沒有要處理的。</div></div></div>';
-    h += '<div class="kitw">';
-    c.items.forEach((it, ix) => { h += itemV(c, it, ix); });
-    return h + '</div></div></div>';
+    return h + window.KHInboxCards(c, IBH) + '</div></div>'; // 1.12.1 卡片：ibcard.js（和倉庫工具網頁版同一份）
   }
-  // 一件事一張卡（電腦、手機同一種：寬的時候左右排）
-  function itemV(c, it, ix) {
-    if (c.key === 'req') {
-      const x = it.cells || [], v = k => (x[k] && x[k].t ? x[k].t.join(k === 5 ? '、' : ' ') : '');
-      return `<div class="kit"><div class="k1"><span class="badge ${lvB(it.lv || 0)}">${esc(it.lbl)}</span><b class="sp">${spWD(it.spec)}</b></div>
-        <div class="k2 t2"><span>目前庫存 <b>${esc(v(1))}</b></span><span>開始不足 <b>${esc(v(2))}</b></span><span>需補 <b class="c-r">${esc(v(3))}</b></span><span>最晚提需求 <b>${esc(v(4))}</b></span>${v(5) && v(5) !== '—' ? `<span${(it.cells[5] || {}).sc === 'r' ? ' class="c-r"' : ''}>已提需求 ${esc((it.cells[5] || {}).l || v(5))}</span>` : ''}</div>
-        <div class="k3"><button type="button" class="btn sm" data-a="gotoSpec" data-v="${esc(it.spec)}">看依規格</button></div></div>`;
-    }
-    if (c.key === 'missed') {
-      const d = it.doc || {};
-      return `<div class="kit"><div class="k1"><b>${esc(d.c)}</b><span class="t2">銷貨單 ${esc(d.no)}・${esc(it.d)}</span></div>
-        <div class="k2">${(d.l || []).map(l => `<span class="ln">${spWD(l.s)} <b>${esc(l.q)}</b></span>`).join('')}</div>
-        ${d.mb ? `<div class="k3"><span class="small c-a">${esc(d.why || '')}</span></div>` : ''}</div>`;
-    }
-    const hd = it.hd || {}, b = hd.b || {}, ck = it.chk;
-    const who = [b.who ? `<b>${esc(b.who)}</b>` : '', ...(b.extra || []).map(x => esc(x))].filter(Boolean).join('　');
-    const ono = it.i >= 0 ? `<button type="button" class="lnk" data-a="chgOrder" data-v="${it.i}">${esc(hd.o || '')}</button>` : `<span class="t2">${esc(hd.o || '')}</span>`;
-    return `<div class="kit${it.late ? ' late' : ''}${ck && ck.ack ? ' acked' : ''}"><div class="k1"><span class="dt${it.late ? ' c-r past' : ''}">${esc(it.d)}${it.ago ? `<span class="t2">・${esc(it.ago)}</span>` : ''}</span><b${custAttr(hd)}>${esc(hd.c || '')}</b>${ono}${hd.p ? `<span class="t2">｜${esc(hd.p)}</span>` : ''}</div>
-      <div class="k1b">${stripHTML(b)}${chipsHTML(b)}${who ? `<span class="who">${who}</span>` : ''}${hd.s ? `<span class="t2">業務 ${esc(hd.s)}</span>` : ''}</div>${ck ? whStateHTML(ck) : ''}
-      <div class="k2">${(it.l || []).map(l => `<span class="ln">${spWD(l.s)} <b>${esc(l.q)}</b>${l.kg ? `<span class="t2">（${esc(l.kg)}）</span>` : ''} <span class="${l.t === 'short' ? 'c-r' : l.t === 'ok' ? 'c-g' : 't2'}">${esc(l.st)}</span></span>`).join('')}${ck ? whLinesHTML(ck) : ''}</div>
-      <div class="k3"><button type="button" class="btn sm" data-a="ask" data-v="${ix}">問業務</button>${it.short && it.spec ? `<button type="button" class="btn sm" data-a="gotoSpec" data-v="${esc(it.spec)}">看可接單</button>` : ''}</div></div>`;
-  }
+  const IBH = { esc, sp: spWD, strip: stripHTML, chips: chipsHTML, ca: custAttr,
+    pill: (lv, t) => `<span class="badge ${lvB(lv)}">${esc(t)}</span>`, btn: (a, v, t) => `<button type="button" class="btn sm" data-a="${a}" data-v="${esc(v)}">${esc(t)}</button>` };
 
   // ---------- 變化：左邊分類和筆數；「全部」一類接一類 ----------
   function diffV(w) {
@@ -1519,7 +1506,7 @@
       h += `</div><div class="kbody">${bodyNew(w)}</div>`;
     }
     const keepQ = root.querySelector('.kq') === document.activeElement;
-    root.innerHTML = h;
+    root.innerHTML = h; fitMemo(root);
     if (keepQ) { const q = root.querySelector('.kq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
     fitHint();
     const bar = document.querySelector('.linebar');
@@ -1576,7 +1563,7 @@
     }
     h += '</div>';
     const keepQ = root.querySelector('.kq') === document.activeElement;
-    root.innerHTML = h;
+    root.innerHTML = h; fitMemo(root);
     if (keepQ) { const q = root.querySelector('.kq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
     fitHint();
     lineBar();

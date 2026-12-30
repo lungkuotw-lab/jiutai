@@ -56,7 +56,7 @@
     border-radius: 16px; background: var(--m-side); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), 0 1px 4px rgba(15, 30, 50, .1);
     padding: 12px 9px 10px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   :root[data-layout="mac"] #bar, :root[data-layout="mac"] #banner { margin-left: calc(var(--m-sidew) + 8px); }
-  :root[data-layout="mac"] main { margin-left: max(calc(var(--m-sidew) + 8px), calc(50vw + var(--m-sidew) / 2 + 4px - 740px)); margin-right: auto; }
+  :root[data-layout="mac"] main { margin-left: calc(var(--m-sidew) + 8px); margin-right: auto; max-width: 1760px; } /* 1.12.1 靠左、放寬：以前內容置中、頁名靠左，大螢幕上左邊對不齊 */
   :root[data-layout="mac"] #bar { background: var(--m-canvas); color: var(--ink); gap: 12px; padding-top: 12px; padding-bottom: 8px; }
   :root[data-layout="mac"] #bar .brand { display: none; }
   :root[data-layout="mac"] .btitle { display: block; flex: 0 1 auto; min-width: 0; margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3;
@@ -216,8 +216,10 @@
 .kmd .kmi.on .t2, .kmd .kmi.on .r { color: rgba(255,255,255,.88) !important; }
 .kmd .kmi.on .badge { box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
 .kmd .kmi.cat .cn { font-weight: 700; min-width: 20px; text-align: right; }
-.kmd .kmi.cat.c-red:not(.zero):not(.on) { box-shadow: inset 3px 0 0 #E57373; } .kmd .kmi.cat.c-amber:not(.zero):not(.on) { box-shadow: inset 3px 0 0 #E0A43A; }
-.kmd .kmi.cat.c-blue:not(.zero):not(.on) { box-shadow: inset 3px 0 0 #5B8BC4; }
+.kmd .kmi.cat { position: relative; }
+.kmd .kmi.cat:not(.zero):not(.on)::before { content: ''; position: absolute; left: 2px; top: 7px; bottom: 7px; border-left: 3px solid transparent; border-radius: 2px; } /* 直的一條，和 Windows 版一樣（以前跟著圓角彎成括號） */
+.kmd .kmi.cat.c-red:not(.zero):not(.on)::before { border-left-color: #E57373; } .kmd .kmi.cat.c-amber:not(.zero):not(.on)::before { border-left-color: #E0A43A; }
+.kmd .kmi.cat.c-blue:not(.zero):not(.on)::before { border-left-color: #5B8BC4; }
 .kmd .kmi.cat.c-red:not(.zero):not(.on) .cn { color: #C62828; }
 .kmd .kmi.zero:not(.on) { color: var(--ink3); }
 .kmd .kmi.zero:not(.on) .t1 b { font-weight: 400; }
@@ -260,23 +262,17 @@
 .kmd .stbl .ar { text-align: right; white-space: nowrap; }
 .kmd .stbl tr.click { cursor: pointer; }
 .kmd .stbl tr.click:hover td { background: #F4F7FB; }
-.kmd .kitw { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
-.kmd .kit { border-radius: 12px; box-shadow: 0 0 0 1px var(--m-hair); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
-.kmd .kit.late { box-shadow: 0 0 0 1px var(--kc-over-line); background: #FFFBFB; }
-.kmd .kit .k1, .kmd .kit .k1b, .kmd .kit .k2, .kmd .kit .k3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.kmd .kit .k1 b { font-size: 15.5px; }
-.kmd .kit .k2 { font-size: 14px; }
-.kmd .kit .k2 .ln { display: block; width: 100%; }
-.kmd .kit .k3 { justify-content: flex-end; }
-.kmd .kit .who { font-size: 13.5px; }
-.kmd .kit .dt { white-space: nowrap; font-weight: 700; }
+/* 今天要處理右邊的卡片：ibcard.css（1.12.1，和倉庫工具網頁版同一份） */
+.kmd .kitw { font-size: 14.5px; }
 /* 手機（電腦視窗很窄也是）：清單和詳細一次一邊 */
 .kmd.nar { display: block; }
 .kmd.nar.lst > .kmr, .kmd.nar.det > .kml { display: none; }
 .kmd.nar .kml { position: static; max-height: none; }
 .kmd.nar .kmi { padding: 11px 30px 11px 12px; }
 .kmd.nar .kback { align-self: flex-start; }
-.kmd.nar .kitw { grid-template-columns: 1fr; }
+/* 手機：按鈕放在卡片最下面右邊（右上角要留給客戶、單號） */
+.kmd.nar .kit > .k1 { grid-column: 1 / -1; }
+.kmd.nar .kit > .act { grid-column: 1 / -1; grid-row: auto; order: 1; justify-self: end; }
 .kmd.nar .kmr { padding: 12px; }
 .kmd .kdcards { display: flex; flex-direction: column; gap: 8px; }
 .mk.kn .mtabs { grid-template-columns: 1.45fr repeat(4, minmax(0, 1fr)); }
